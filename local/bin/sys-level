@@ -1,0 +1,376 @@
+#!/usr/bin/env bash
+#
+# sys-level - Waybar status and OSD control for audio output, mic, and backlight.
+#
+# Usage:
+#   sys-level {vol|vol-up|vol-down|vol-mute}
+#   sys-level {mic|mic-up|mic-down|mic-mute}
+#   sys-level {bri|bri-up|bri-down}
+#
+# Environment:
+#   NURONEKO_COMMON         Path to shared helper library
+#   NURONEKO_AUDIO_BACKEND  auto | pipewire | pulseaudio (default: auto)
+#   NURONEKO_VOL_STEP       Audio step percentage (default: 5)
+#   NURONEKO_BRI_STEP       Backlight step percentage (default: 5)
+#   BACKLIGHT_DEVICE        Explicit /sys/class/backlight device name
+
+set -uo pipefail
+shopt -s nullglob
+
+# -----------------------------------------------------------------------------
+# Shared library and configuration
+# -----------------------------------------------------------------------------
+NURONEKO_COMMON="${NURONEKO_COMMON:-$HOME/.local/lib/nuroneko/common.sh}"
+[[ -r "$NURONEKO_COMMON" ]] || { printf 'sys-level: missing %s\n' "$NURONEKO_COMMON" >&2; exit 127; }
+# shellcheck source=/dev/null
+source "$NURONEKO_COMMON"
+
+parse_positive_int() {
+    local raw="$1" fallback="$2"
+    if [[ "$raw" =~ ^[0-9]+$ ]] && (( 10#$raw > 0 )); then
+        printf '%d\n' "$((10#$raw))"
+    else
+        printf '%d\n' "$fallback"
+    fi
+}
+
+readonly AUDIO_BACKEND="${NURONEKO_AUDIO_BACKEND:-auto}"
+VOL_STEP=$(parse_positive_int "${NURONEKO_VOL_STEP:-5}" 5)
+BRI_STEP=$(parse_positive_int "${NURONEKO_BRI_STEP:-5}" 5)
+readonly VOL_STEP BRI_STEP
+
+readonly VOL_LOW_MAX=30
+readonly VOL_HIGH_MIN=70
+readonly MIC_HIGH_MIN=80
+readonly BRI_BAR_ICONS=("" "" "" "" "" "" "" "" "" "")
+
+# -----------------------------------------------------------------------------
+# Notification OSD helper
+# -----------------------------------------------------------------------------
+send_osd() {
+    local title="$1" value="$2"
+    command -v notify-send >/dev/null 2>&1 || return 0
+    (( value < 0 )) && value=0
+    (( value > 100 )) && value=100
+
+    notify-send \
+        -a "OSD" \
+        -u low \
+        -t 1400 \
+        -h boolean:transient:true \
+        -h int:value:"$value" \
+        -h string:x-canonical-private-synchronous:sys-osd \
+        "$title" "" >/dev/null 2>&1 || true
+}
+
+# -----------------------------------------------------------------------------
+# Audio backend (PipeWire wpctl / PulseAudio pactl)
+# -----------------------------------------------------------------------------
+
+detect_audio_backend() {
+    case "$AUDIO_BACKEND" in
+        auto)
+            if command -v wpctl >/dev/null 2>&1; then
+                printf 'pipewire\n'
+            elif command -v pactl >/dev/null 2>&1; then
+                printf 'pulseaudio\n'
+            else
+                return 1
+            fi
+            ;;
+        pipewire)
+            command -v wpctl >/dev/null 2>&1 || return 1
+            printf 'pipewire\n'
+            ;;
+        pulseaudio)
+            command -v pactl >/dev/null 2>&1 || return 1
+            printf 'pulseaudio\n'
+            ;;
+        *)
+            printf 'Invalid audio backend: %s\n' "$AUDIO_BACKEND" >&2
+            return 1
+            ;;
+    esac
+}
+
+parse_wpctl() {
+    local target="$1"
+    local info whole dec frac vol muted=0
+
+    info=$(wpctl get-volume "$target" 2>/dev/null) || return 1
+
+    if [[ "$info" =~ Volume:[[:space:]]*([0-9]+)(\.([0-9]+))? ]]; then
+        whole=$((10#${BASH_REMATCH[1]}))
+        dec="${BASH_REMATCH[3]:-}00"
+        frac=$((10#${dec:0:2}))
+        vol=$((whole * 100 + frac))
+    else
+        return 1
+    fi
+
+    (( vol > 100 )) && vol=100
+    [[ "$info" == *"[MUTED]"* ]] && muted=1
+
+    printf '%d %d\n' "$vol" "$muted"
+}
+
+
+parse_pactl() {
+    local kind="$1" target vol_out mute_out vol muted=0
+    case "$kind" in
+        sink)   target="@DEFAULT_SINK@" ;;
+        source) target="@DEFAULT_SOURCE@" ;;
+        *)      return 1 ;;
+    esac
+
+    vol_out=$(pactl "get-${kind}-volume" "$target" 2>/dev/null) || return 1
+    mute_out=$(pactl "get-${kind}-mute" "$target" 2>/dev/null) || return 1
+
+    [[ "$vol_out" =~ ([0-9]+)% ]] || return 1
+    vol=$((10#${BASH_REMATCH[1]}))
+    [[ "$mute_out" == *"yes"* ]] && muted=1
+    printf '%d %d\n' "$vol" "$muted"
+}
+
+audio_get() {
+    local backend="$1" kind="$2"
+    if [[ "$backend" == "pipewire" ]]; then
+        case "$kind" in
+            sink)   parse_wpctl "@DEFAULT_AUDIO_SINK@" ;;
+            source) parse_wpctl "@DEFAULT_AUDIO_SOURCE@" ;;
+            *)      return 1 ;;
+        esac
+    else
+        parse_pactl "$kind"
+    fi
+}
+
+audio_set() {
+    local backend="$1" kind="$2" action="$3" target
+
+    if [[ "$backend" == "pipewire" ]]; then
+        case "$kind" in
+            sink)   target="@DEFAULT_AUDIO_SINK@" ;;
+            source) target="@DEFAULT_AUDIO_SOURCE@" ;;
+            *)      return 1 ;;
+        esac
+
+        case "$action" in
+            up)   wpctl set-volume -l 1.0 "$target" "${VOL_STEP}%+" >/dev/null 2>&1 ;;
+            down) wpctl set-volume "$target" "${VOL_STEP}%-" >/dev/null 2>&1 ;;
+            mute) wpctl set-mute "$target" toggle >/dev/null 2>&1 ;;
+            *)    return 1 ;;
+        esac
+        return $?
+    fi
+
+    case "$kind" in
+        sink)   target="@DEFAULT_SINK@" ;;
+        source) target="@DEFAULT_SOURCE@" ;;
+        *)      return 1 ;;
+    esac
+
+    case "$action" in
+        up)
+            local cur_vol _ new_vol
+            read -r cur_vol _ < <(parse_pactl "$kind") || return 1
+            new_vol=$((cur_vol + VOL_STEP))
+            (( new_vol > 100 )) && new_vol=100
+            pactl "set-${kind}-volume" "$target" "${new_vol}%" >/dev/null 2>&1
+            ;;
+        down)
+            pactl "set-${kind}-volume" "$target" "-${VOL_STEP}%" >/dev/null 2>&1
+            ;;
+        mute)
+            pactl "set-${kind}-mute" "$target" toggle >/dev/null 2>&1
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+audio_icon() {
+    local kind="$1" vol="$2" muted="$3"
+    if [[ "$kind" == "source" ]]; then
+        if (( muted == 1 || vol == 0 )); then
+            printf '󰍭\n'
+        else
+            printf '󰍬\n'
+        fi
+        return 0
+    fi
+
+    if (( muted == 1 || vol == 0 )); then
+        printf '󰝟\n'
+    elif (( vol < VOL_LOW_MAX )); then
+        printf '󰕿\n'
+    elif (( vol < VOL_HIGH_MIN )); then
+        printf '󰖀\n'
+    else
+        printf '󰕾\n'
+    fi
+}
+
+# Handle both sink (output) and source (mic) Waybar status output.
+cmd_audio_status() {
+    local kind="$1" backend vol muted icon class status
+    local missing_icon="󰝟" missing_msg="Audio output is unavailable"
+    local label="Output volume" zero_msg="Unmuted, volume at 0%" warn_min="$VOL_HIGH_MIN"
+
+    if [[ "$kind" == "source" ]]; then
+        missing_icon="󰍬"
+        missing_msg="Mic: no default audio source"
+        label="Mic"
+        zero_msg="Volume at 0%"
+        warn_min="$MIC_HIGH_MIN"
+    fi
+
+    if ! backend=$(detect_audio_backend) || ! read -r vol muted < <(audio_get "$backend" "$kind"); then
+        emit "$missing_icon N/A" "unknown" "$missing_msg"
+        return 0
+    fi
+
+    icon=$(audio_icon "$kind" "$vol" "$muted")
+    if (( muted == 1 || vol == 0 )); then
+        class="muted"
+        (( muted == 1 )) && status="Muted" || status="$zero_msg"
+    elif (( vol >= warn_min )); then
+        class="warning"
+        status="Active"
+    else
+        class="normal"
+        status="Active"
+    fi
+
+    emit "$icon $vol%" "$class" "${label}: $vol% • $status"
+}
+
+cmd_audio_set() {
+    local kind="$1" action="$2" backend vol muted icon
+    local osd_label="Volume" mute_icon="󰝟" sig="$SIG_VOL"
+
+    if [[ "$kind" == "source" ]]; then
+        osd_label="Microphone"
+        mute_icon="󰍭"
+        sig="$SIG_MIC"
+    fi
+
+    backend=$(detect_audio_backend) || return 1
+    audio_set "$backend" "$kind" "$action" || return 1
+
+    if read -r vol muted < <(audio_get "$backend" "$kind"); then
+        if (( muted == 1 )); then
+            send_osd "$mute_icon  $osd_label  ·  Muted" 0
+        else
+            icon=$(audio_icon "$kind" "$vol" "$muted")
+            send_osd "$icon  $osd_label  ·  ${vol}%" "$vol"
+        fi
+    fi
+
+    notify_waybar "$sig"
+}
+
+# -----------------------------------------------------------------------------
+# Display backlight (sysfs read + brightnessctl write)
+# -----------------------------------------------------------------------------
+resolve_backlight_device() {
+    if [[ -n "${BACKLIGHT_DEVICE:-}" ]]; then
+        [[ "$BACKLIGHT_DEVICE" != */* && "$BACKLIGHT_DEVICE" != ".." ]] || return 1
+        local explicit="/sys/class/backlight/$BACKLIGHT_DEVICE"
+        [[ -r "$explicit/brightness" && -r "$explicit/max_brightness" ]] || return 1
+        printf '%s\n' "$explicit"
+        return 0
+    fi
+
+    local candidate devices=(
+        /sys/class/backlight/amdgpu_bl*
+        /sys/class/backlight/intel_backlight
+        /sys/class/backlight/nvidia_wmi_ec_backlight
+        /sys/class/backlight/*
+    )
+
+    for candidate in "${devices[@]}"; do
+        if [[ -r "$candidate/brightness" && -r "$candidate/max_brightness" ]]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+get_brightness_from_dev() {
+    local device="$1" current max
+    [[ -r "$device/brightness" && -r "$device/max_brightness" ]] || return 1
+    IFS= read -r current < "$device/brightness" || return 1
+    IFS= read -r max < "$device/max_brightness" || return 1
+    [[ "$current" =~ ^[0-9]+$ && "$max" =~ ^[0-9]+$ ]] || return 1
+
+    current=$((10#$current))
+    max=$((10#$max))
+    (( max > 0 )) || return 1
+    (( current > max )) && current=$max
+
+    printf '%d\n' "$((current * 100 / max))"
+}
+
+cmd_bri_status() {
+    local dev_path bri idx icon class
+    if ! dev_path=$(resolve_backlight_device) || ! bri=$(get_brightness_from_dev "$dev_path"); then
+        emit "󰃞 N/A" "unknown" "Backlight device not found"
+        return 0
+    fi
+
+    idx=$((bri / 10))
+    (( idx > 9 )) && idx=9
+    icon="${BRI_BAR_ICONS[$idx]}"
+
+    (( bri <= 20 )) && class="warning" || class="normal"
+    emit "$icon $bri%" "$class" "Brightness: $bri%"
+}
+
+cmd_bri_set() {
+    local action="$1" dev_path op bri icon
+    command -v brightnessctl >/dev/null 2>&1 || return 1
+    dev_path=$(resolve_backlight_device) || return 1
+
+    case "$action" in
+        up)   op="${BRI_STEP}%+" ;;
+        down) op="${BRI_STEP}%-" ;;
+        *)    return 1 ;;
+    esac
+
+    brightnessctl -d "${dev_path##*/}" -e4 -n2 set "$op" >/dev/null 2>&1 || return 1
+
+    if bri=$(get_brightness_from_dev "$dev_path"); then
+        if   (( bri < 35 )); then icon="󰃞"
+        elif (( bri < 70 )); then icon="󰃟"
+        else icon="󰃠"
+        fi
+        send_osd "$icon  Brightness  ·  ${bri}%" "$bri"
+    fi
+
+    notify_waybar "$SIG_BRI"
+}
+
+# -----------------------------------------------------------------------------
+# CLI entry point
+# -----------------------------------------------------------------------------
+case "${1:-}" in
+    vol)      cmd_audio_status sink ;;
+    vol-up)   cmd_audio_set sink up ;;
+    vol-down) cmd_audio_set sink down ;;
+    vol-mute) cmd_audio_set sink mute ;;
+    mic)      cmd_audio_status source ;;
+    mic-up)   cmd_audio_set source up ;;
+    mic-down) cmd_audio_set source down ;;
+    mic-mute) cmd_audio_set source mute ;;
+    bri)      cmd_bri_status ;;
+    bri-up)   cmd_bri_set up ;;
+    bri-down) cmd_bri_set down ;;
+    *)
+        printf 'Usage: sys-level {vol|vol-up|vol-down|vol-mute|mic|mic-up|mic-down|mic-mute|bri|bri-up|bri-down}\n' >&2
+        exit 1
+        ;;
+esac

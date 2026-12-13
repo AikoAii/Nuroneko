@@ -1,0 +1,25 @@
+// Rofi configuration.
+// Available themes: compact, grid, rail, raycast, split, spotlight, nuroneko
+
+configuration {
+    // Modes and labels
+    modi:                "drun,filebrowser,window,run";
+    show-icons:          true;
+    display-drun:        "";
+    display-filebrowser: "";
+    display-window:      "";
+    display-run:         "";
+    drun-display-format: "{name}";
+    window-format:       "{w} · {t}";
+    font:                "JetBrainsMono Nerd Font 10";
+    icon-theme:          "Papirus";
+
+    // Search and navigation
+    matching:            "fuzzy";
+    sorting-method:      "fzf";
+    case-sensitive:      false;
+    cycle:               true;
+    scroll-method:       0;
+}
+
+@theme "nuroneko"

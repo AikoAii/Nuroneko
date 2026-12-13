@@ -1,0 +1,295 @@
+#!/usr/bin/env bash
+#
+# screenshot - Wayland screenshot capture (grim/satty) and region OCR (tesseract).
+#
+# Usage:
+#   screenshot {full|region|active} [--annotate]
+#   screenshot ocr
+#
+# Environment:
+#   NURONEKO_COMMON          Path to shared helper library
+#   NURONEKO_SCREENSHOT_DIR  Output directory (default: $PICTURES/Screenshots)
+#   TESSERACT_LANG           Tesseract language spec (default: ind+eng)
+
+set -euo pipefail
+umask 077
+
+# -----------------------------------------------------------------------------
+# Shared library and configuration
+# -----------------------------------------------------------------------------
+NURONEKO_COMMON="${NURONEKO_COMMON:-$HOME/.local/lib/nuroneko/common.sh}"
+[[ -r "$NURONEKO_COMMON" ]] || { printf 'screenshot: missing %s\n' "$NURONEKO_COMMON" >&2; exit 127; }
+# shellcheck source=/dev/null
+source "$NURONEKO_COMMON"
+
+readonly OCR_LANG="${TESSERACT_LANG:-ind+eng}"
+TMP=""
+
+# -----------------------------------------------------------------------------
+# Lock and cleanup helpers
+# -----------------------------------------------------------------------------
+release_lock() {
+    exec 9>&- 2>/dev/null || true
+}
+
+cleanup() {
+    [[ -n "${TMP:-}" && -e "$TMP" ]] && rm -f -- "$TMP"
+    release_lock
+}
+
+trap cleanup EXIT
+
+acquire_lock() {
+    require_cmds_icon "Screenshot" "camera-photo" flock
+
+    local lock_file
+    lock_file="$(get_runtime_dir)/nuroneko-screenshot-${UID}.lock"
+    exec 9>>"$lock_file"
+    if ! flock -n 9; then
+        notify "Screenshot" "Another screenshot session is already active" "camera-photo"
+        exit 0
+    fi
+}
+
+# -----------------------------------------------------------------------------
+# Directory and geometry helpers
+# -----------------------------------------------------------------------------
+resolve_screenshot_dir() {
+    if [[ -n "${NURONEKO_SCREENSHOT_DIR:-}" ]]; then
+        printf '%s\n' "$NURONEKO_SCREENSHOT_DIR"
+        return 0
+    fi
+
+    local pics_dir=""
+    if command -v xdg-user-dir >/dev/null 2>&1; then
+        pics_dir="$(xdg-user-dir PICTURES 2>/dev/null || true)"
+    fi
+
+    if [[ -z "$pics_dir" || "$pics_dir" == "$HOME" ]]; then
+        pics_dir="$HOME/Pictures"
+    fi
+
+    printf '%s/Screenshots\n' "$pics_dir"
+}
+
+select_region() {
+    local title="$1" icon="$2" notify_cancel="${3:-true}"
+    require_cmds_icon "$title" "$icon" slurp
+
+    local geom
+    if ! geom="$(slurp 9>&- 2>/dev/null)" || [[ -z "$geom" ]]; then
+        [[ "$notify_cancel" == true ]] && notify "$title" "Region selection cancelled" "$icon"
+        return 1
+    fi
+
+    printf '%s\n' "$geom"
+}
+
+get_active_window_geom() {
+    if ! command -v hyprctl >/dev/null 2>&1; then
+        notify "Screenshot" "Active window capture requires Hyprland (hyprctl not found)" "camera-photo"
+        exit 127
+    fi
+    require_cmds_icon "Screenshot" "camera-photo" jq
+
+    local geom
+    if ! geom="$(
+        hyprctl activewindow -j 2>/dev/null |
+            jq -er '
+                select(
+    (.at | type == "array" and length == 2 and all(.[]; type == "number")) and
+    (.size | type == "array" and length == 2 and all(.[]; type == "number")) and
+    (.size[0] > 0) and
+    (.size[1] > 0)
+) |
+"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"
+            '
+    )" || [[ -z "$geom" ]]; then
+        notify "Screenshot" "Could not determine active window (is Hyprland running?)" "camera-photo"
+        exit 1
+    fi
+
+    printf '%s\n' "$geom"
+}
+
+# -----------------------------------------------------------------------------
+# Region OCR (grim + tesseract -> clipboard)
+# -----------------------------------------------------------------------------
+validate_ocr_langs() {
+    local langs_spec="$1" installed
+    if ! installed="$(tesseract --list-langs 2>/dev/null | tail -n +2)"; then
+        notify "Nuroneko OCR" "Failed to query Tesseract languages" "edit-paste"
+        exit 1
+    fi
+
+    local lang
+    local -a req_langs=() missing=()
+    IFS='+' read -r -a req_langs <<< "$langs_spec"
+    for lang in "${req_langs[@]}"; do
+        [[ -z "$lang" ]] && continue
+        grep -Fxq -- "$lang" <<< "$installed" || missing+=("$lang")
+    done
+
+    if (( ${#missing[@]} > 0 )); then
+        notify "Nuroneko OCR" "Missing Tesseract language data: ${missing[*]}" "edit-paste"
+        exit 1
+    fi
+}
+
+cmd_ocr() {
+    require_cmds_icon \
+        "Screenshot OCR" "edit-paste" \
+        grim slurp tesseract wl-copy tail grep
+
+    validate_ocr_langs "$OCR_LANG"
+
+    local geom text
+    geom="$(select_region "Nuroneko OCR" "edit-paste" false)" || exit 0
+    [[ -n "$geom" ]] || exit 0
+
+    if ! text=$(
+        grim -t ppm -g "$geom" - 9>&- 2>/dev/null |
+            tesseract stdin stdout -l "$OCR_LANG" 9>&- 2>/dev/null
+    ); then
+        notify "Nuroneko OCR" "OCR failed for language: $OCR_LANG" "edit-paste"
+        exit 1
+    fi
+
+    release_lock
+
+    if [[ -z "${text//[[:space:]]/}" ]]; then
+        notify "Nuroneko OCR" "No text detected" "edit-paste"
+        exit 0
+    fi
+
+    # Trim trailing whitespace before copying.
+    text="${text%"${text##*[![:space:]]}"}"
+
+    if ! printf '%s' "$text" | wl-copy 9>&-; then
+        notify "Nuroneko OCR" "Failed to copy text to clipboard" "edit-paste"
+        exit 1
+    fi
+
+    notify "Nuroneko OCR" "Text copied to clipboard" "edit-paste"
+}
+
+# -----------------------------------------------------------------------------
+# Screenshot capture (direct save or Satty annotation)
+# -----------------------------------------------------------------------------
+cmd_capture() {
+    local mode="$1" annotate="$2"
+    require_cmds_icon "Screenshot" "camera-photo" grim wl-copy
+
+    local dir
+    dir="$(resolve_screenshot_dir)"
+    mkdir -p -- "$dir"
+
+local file
+file="$dir/$(date +'%Y-%m-%d_%H-%M-%S_%N').png"
+    local label="" geom=""
+    local -a grim_args=()
+
+    case "$mode" in
+        full)
+            label="Fullscreen"
+            ;;
+        region)
+            label="Region"
+            geom="$(select_region "Screenshot" "camera-photo" true)" || exit 0
+            [[ -n "$geom" ]] || exit 0
+            grim_args=(-g "$geom")
+            ;;
+        active)
+            label="Active window"
+            geom="$(get_active_window_geom)"
+            grim_args=(-g "$geom")
+            ;;
+    esac
+
+    TMP="$(mktemp --tmpdir="$dir" --suffix=.png '.screenshot.XXXXXXXX')"
+
+    if [[ "$annotate" == true ]]; then
+        require_cmds_icon "Screenshot" "camera-photo" satty
+
+        if ! grim "${grim_args[@]}" -t ppm - 9>&- |
+            satty \
+                --filename - \
+                --output-filename "$TMP" \
+                --copy-command wl-copy \
+                --actions-on-enter='save-to-file,save-to-clipboard,exit' \
+                --actions-on-escape=exit \
+                --disable-notifications 9>&-
+        then
+            notify "Screenshot" "Screenshot or annotation failed" "camera-photo"
+            exit 1
+        fi
+
+        release_lock
+
+        if [[ -s "$TMP" ]]; then
+            mv -f -- "$TMP" "$file"
+            TMP=""
+            notify "Screenshot" "$label annotated, saved and copied" "camera-photo"
+        else
+            notify "Screenshot" "Annotation cancelled" "camera-photo"
+        fi
+        return 0
+    fi
+
+    if ! grim "${grim_args[@]}" "$TMP" 9>&-; then
+        notify "Screenshot" "Failed to capture $label" "camera-photo"
+        exit 1
+    fi
+
+    if [[ ! -s "$TMP" ]]; then
+        notify "Screenshot" "Captured image is empty" "camera-photo"
+        exit 1
+    fi
+
+    mv -f -- "$TMP" "$file"
+    TMP=""
+    release_lock
+
+    if ! wl-copy < "$file" 9>&-; then
+        notify "Screenshot" "$label saved, but clipboard copy failed" "camera-photo"
+        exit 1
+    fi
+
+    notify "Screenshot" "$label saved and copied" "camera-photo"
+}
+
+# -----------------------------------------------------------------------------
+# CLI entry point
+# -----------------------------------------------------------------------------
+usage() {
+    printf 'Usage: screenshot {full|region|active} [--annotate] | screenshot ocr\n' >&2
+}
+
+MODE="${1:-}"
+ANNOTATE=false
+
+if (( $# == 2 )); then
+    if [[ "$2" != "--annotate" || "$MODE" == "ocr" ]]; then
+        usage
+        exit 2
+    fi
+    ANNOTATE=true
+elif (( $# != 1 )); then
+    usage
+    exit 2
+fi
+
+case "$MODE" in
+    full|region|active)
+        acquire_lock
+        cmd_capture "$MODE" "$ANNOTATE"
+        ;;
+    ocr)
+        acquire_lock
+        cmd_ocr
+        ;;
+    *)
+        usage
+        exit 2
+        ;;
+esac

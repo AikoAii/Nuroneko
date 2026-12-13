@@ -1,0 +1,246 @@
+#!/usr/bin/env bash
+#
+# rofi-menu - Rofi launcher for quick actions, keybinds, clipboard, and emoji.
+#
+# Usage:
+#   rofi-menu [menu]
+#   rofi-menu keybinds
+#   rofi-menu emoji
+#   rofi-menu {clip|clip-list|clip-menu|clip-del|clip-delete|clip-clear}
+#   rofi-menu {help|-h|--help}
+#
+# Environment:
+#   NURONEKO_COMMON          Path to shared helper library
+#   NURONEKO_ROFI_THEME_DIR  Directory containing Rofi .rasi theme files
+#   NURONEKO_KEYBINDS_FILE   Path to plain-text Hyprland keybinds list
+
+set -uo pipefail
+
+# -----------------------------------------------------------------------------
+# Shared library and configuration
+# -----------------------------------------------------------------------------
+NURONEKO_COMMON="${NURONEKO_COMMON:-$HOME/.local/lib/nuroneko/common.sh}"
+[[ -r "$NURONEKO_COMMON" ]] || { printf 'rofi-menu: missing %s\n' "$NURONEKO_COMMON" >&2; exit 127; }
+# shellcheck source=/dev/null
+source "$NURONEKO_COMMON"
+
+readonly CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
+readonly ROFI_THEME_DIR="${NURONEKO_ROFI_THEME_DIR:-$CONFIG_DIR/rofi/themes}"
+readonly KEYBINDS_FILE="${NURONEKO_KEYBINDS_FILE:-$CONFIG_DIR/hypr/keybinds_ui.txt}"
+
+# -----------------------------------------------------------------------------
+# Rofi prompt helper
+# -----------------------------------------------------------------------------
+# Open a Rofi dmenu prompt (from arguments or stdin) and store the result in REPLY.
+# Cancelling (exit code 1) clears REPLY and returns 0; higher codes notify and fail.
+pick_rofi() {
+    local title="$1" theme="$2" prompt="$3" err_msg="$4" rc=0
+    shift 4
+    REPLY=""
+
+    local -a args=(-dmenu -i -p "$prompt")
+    [[ -r "$theme" ]] && args+=(-theme "$theme")
+
+    if (( $# > 0 )); then
+        REPLY=$(printf '%s\n' "$@" | rofi "${args[@]}") || rc=$?
+    else
+        REPLY=$(rofi "${args[@]}") || rc=$?
+    fi
+
+    case "$rc" in
+        0) return 0 ;;
+        1)
+            REPLY=""
+            return 0
+            ;;
+        *)
+            REPLY=""
+            notify "$title" "$err_msg"
+            return "$rc"
+            ;;
+    esac
+}
+
+# -----------------------------------------------------------------------------
+# Clipboard actions (cliphist + wl-copy)
+# -----------------------------------------------------------------------------
+select_clip_entry() {
+    local prompt="$1" entries="" rc=0
+    REPLY=""
+
+    entries=$(cliphist list 2>/dev/null) || rc=$?
+    if (( rc != 0 )); then
+        notify "Clipboard" "Could not read clipboard history"
+        return "$rc"
+    fi
+
+    if [[ -z "$entries" ]]; then
+        notify "Clipboard" "Clipboard history is empty"
+        return 0
+    fi
+
+    pick_rofi "Clipboard" "$ROFI_THEME_DIR/clipboard.rasi" "$prompt" \
+        "Failed to open clipboard menu" <<< "$entries"
+}
+
+cmd_clip_list() {
+    check_cmds "Clipboard" cliphist rofi wl-copy || return 1
+    select_clip_entry "Clipboard" || return $?
+    [[ -n "$REPLY" ]] || return 0
+
+    if ! printf '%s\n' "$REPLY" | cliphist decode | wl-copy; then
+        notify "Clipboard" "Failed to copy selected entry"
+        return 1
+    fi
+}
+
+cmd_clip_delete() {
+    check_cmds "Clipboard" cliphist rofi || return 1
+    select_clip_entry "Delete clipboard entry" || return $?
+    [[ -n "$REPLY" ]] || return 0
+
+    if printf '%s\n' "$REPLY" | cliphist delete; then
+        notify "Clipboard" "Entry deleted"
+    else
+        notify "Clipboard" "Failed to delete entry"
+        return 1
+    fi
+}
+
+cmd_clip_clear() {
+    check_cmds "Clipboard" cliphist rofi || return 1
+
+    pick_rofi "Clipboard" "$ROFI_THEME_DIR/clipboard.rasi" \
+        "Clear clipboard history?" "Failed to open confirmation menu" \
+        "Cancel" "Clear history" || return $?
+    [[ "$REPLY" == "Clear history" ]] || return 0
+
+    if cliphist wipe; then
+        notify "Clipboard" "History cleared"
+    else
+        notify "Clipboard" "Failed to clear history"
+        return 1
+    fi
+}
+
+cmd_clipboard_menu() {
+    local from_parent="${1:-false}"
+    check_cmds "Clipboard" rofi || return 1
+
+    local opt_list="󰅍  Clipboard history"
+    local opt_delete="󰆴  Delete entry"
+    local opt_clear="󰆴  Clear history"
+    local opt_back="←  Back"
+
+    local -a items=("$opt_list" "$opt_delete" "$opt_clear")
+    [[ "$from_parent" == true ]] && items+=("$opt_back")
+
+    pick_rofi "Clipboard" "$ROFI_THEME_DIR/clipboard.rasi" \
+        "Clipboard menu" "Failed to open clipboard submenu" \
+        "${items[@]}" || return $?
+
+    case "$REPLY" in
+        "$opt_list")   cmd_clip_list ;;
+        "$opt_delete") cmd_clip_delete ;;
+        "$opt_clear")  cmd_clip_clear ;;
+        "$opt_back")   return 2 ;;
+        *)             return 0 ;;
+    esac
+}
+
+# -----------------------------------------------------------------------------
+# Emoji picker and keybinds viewer
+# -----------------------------------------------------------------------------
+cmd_emoji() {
+    check_cmds "Emoji" rofimoji || return 1
+
+    local theme="$ROFI_THEME_DIR/emoji.rasi"
+    local -a args=(--action clipboard --selector rofi --hidden)
+
+    if [[ -r "$theme" ]]; then
+        local escaped_theme="'${theme//\'/\'\\\'\'}'"
+        args+=(--selector-args="-theme $escaped_theme")
+    fi
+
+    rofimoji "${args[@]}"
+}
+
+cmd_keybinds() {
+    check_cmds "Keybinds" rofi || return 1
+
+    if [[ ! -r "$KEYBINDS_FILE" ]]; then
+        notify "Keybinds" "File not found: $KEYBINDS_FILE"
+        return 1
+    fi
+
+    pick_rofi "Keybinds" "$ROFI_THEME_DIR/keybinds.rasi" \
+        "Keybinds" "Failed to open keybinds menu" < "$KEYBINDS_FILE"
+}
+
+# -----------------------------------------------------------------------------
+# Unified quick menu and CLI entry point
+# -----------------------------------------------------------------------------
+cmd_menu() {
+    check_cmds "Rofi menu" rofi || return 1
+
+    local opt_keybinds="󰌌  Keybinds"
+    local opt_clipboard="󰅍  Clipboard"
+    local opt_emoji="😊  Emoji"
+    local sub_rc
+
+    while true; do
+        pick_rofi "Rofi menu" "$ROFI_THEME_DIR/menu.rasi" \
+            "Quick menu" "Failed to open quick menu" \
+            "$opt_keybinds" "$opt_clipboard" "$opt_emoji" || return $?
+
+        case "$REPLY" in
+            "$opt_keybinds")
+                cmd_keybinds
+                return $?
+                ;;
+            "$opt_clipboard")
+                sub_rc=0
+                cmd_clipboard_menu true || sub_rc=$?
+                (( sub_rc == 2 )) && continue
+                return "$sub_rc"
+                ;;
+            "$opt_emoji")
+                cmd_emoji
+                return $?
+                ;;
+            *)
+                return 0
+                ;;
+        esac
+    done
+}
+
+usage() {
+    cat <<'USAGE'
+Usage: rofi-menu [command]
+
+Without a command, open the unified menu.
+
+Commands:
+  menu                  Open the unified menu
+  keybinds              Show Hyprland keybinds
+  emoji                 Open the emoji picker
+  clip, clip-list       Show clipboard history
+  clip-menu             Open the clipboard submenu
+  clip-del, clip-delete Delete a clipboard entry
+  clip-clear            Clear clipboard history
+  help                  Show this help
+USAGE
+}
+
+case "${1:-menu}" in
+    menu)                  cmd_menu ;;
+    clip|clip-list)        cmd_clip_list ;;
+    clip-menu)             cmd_clipboard_menu false ;;
+    clip-del|clip-delete)  cmd_clip_delete ;;
+    clip-clear)            cmd_clip_clear ;;
+    emoji)                 cmd_emoji ;;
+    keybinds)              cmd_keybinds ;;
+    help|-h|--help)        usage ;;
+    *)                     usage >&2; exit 2 ;;
+esac

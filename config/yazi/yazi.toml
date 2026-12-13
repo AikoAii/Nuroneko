@@ -1,0 +1,39 @@
+[mgr]
+ratio          = [ 1, 3, 4 ]
+sort_by        = "alphabetical"
+sort_sensitive = false
+sort_reverse   = false
+sort_dir_first = true
+linemode       = "size"
+show_hidden    = true
+show_symlink   = true
+scrolloff      = 5
+
+[preview]
+tab_size      = 2
+max_width     = 1600
+max_height    = 1600
+image_filter  = "lanczos3"
+image_quality = 85
+
+[opener]
+edit = [
+    { run = '${EDITOR:-nvim} "$@"', desc = "Neovim", block = true, for = "unix" }
+]
+open = [
+    { run = 'xdg-open "$@"', desc = "Open", for = "linux" }
+]
+play = [
+    { run = 'mpv "$@"', desc = "MPV", orphan = true, for = "linux" },
+    { run = 'xdg-open "$@"', desc = "Open", for = "linux" }
+]
+
+[open]
+rules = [
+    { url = "*/", use = [ "open", "edit" ] },
+    { mime = "text/*", use = [ "edit", "open" ] },
+    { mime = "application/json", use = [ "edit", "open" ] },
+    { mime = "image/*", use = [ "open" ] },
+    { mime = "{audio,video}/*", use = [ "play", "open" ] },
+    { mime = "*", use = [ "open" ] }
+]

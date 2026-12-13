@@ -1,0 +1,35 @@
+/* Shared color palette */
+
+* {
+    /* Surfaces */
+    main-bg:          #14151ded; /* Main background */
+    surface:          #20222feb; /* Elevated surface */
+    glass:            #0e0f16e0; /* Overlay surface */
+    hover-bg:         #2a2d3ef2; /* Hover background */
+
+    /* Borders */
+    main-br:          #d8c7ff26; /* Default border */
+    focus-br:         #d8c7ff4d; /* Focus border */
+
+    /* Text */
+    main-fg:          #e8e6efff; /* Primary text */
+    sub-fg:           #b8bac6ff; /* Secondary text */
+    dim:              #797c8dff; /* Muted text */
+
+    /* Accent colors */
+    main-ex:          #d8c7ffff; /* Primary accent */
+    blue:             #a9c8ffff; /* Blue accent */
+    teal:             #a9d8d0ff; /* Teal accent */
+    on-accent:        #181921ff; /* Text on accent */
+    urgent:           #f0b6b2ff; /* Alert color */
+
+    /* Selection */
+    select-bg:        #d8c7ff29; /* Selection background */
+    select-fg:        #d8c7ffff; /* Selection text */
+    select-br:        #d8c7ff59; /* Selection border */
+
+    /* Defaults */
+    separatorcolor:   transparent;
+    border-color:     transparent;
+    background-color: transparent;
+}

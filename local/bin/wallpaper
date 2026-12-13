@@ -1,0 +1,608 @@
+#!/usr/bin/env bash
+#
+# wallpaper - Apply wallpapers with awww, sync theme colors, and manage Rofi cache.
+#
+# Usage:
+#   wallpaper random
+#   wallpaper select [file]
+#   wallpaper set <file>
+#   wallpaper restore
+#   wallpaper <file>
+#
+# Environment:
+#   NURONEKO_COMMON             Path to shared helper library
+#   NURONEKO_WALL_DIR           Wallpaper source directory
+#   NURONEKO_WALL_ROFI_THEME    Rofi theme for selector grid
+#   NURONEKO_WALL_THUMB_W       Selector thumbnail width (default: 480)
+#   NURONEKO_WALL_THUMB_H       Selector thumbnail height (default: 270)
+#   NURONEKO_ROFI_WALL          Cached square wallpaper path for Rofi
+#   NURONEKO_DYNAMIC_CSS        Generated Waybar CSS colors file
+#   NURONEKO_PALETTE_JSON       Generated canonical palette JSON
+#   NURONEKO_WAYBAR_STYLE       Waybar stylesheet used for reload detection
+#   NURONEKO_THEME_REFRESH_CMD  Theme generator (default: wallpaper-theme)
+#   NURONEKO_MAKO_CONFIG        Base Mako config file (without dynamic colors)
+#   NURONEKO_MAKO_COLORS        Generated Mako colors snippet
+#   NURONEKO_CAVA_TUI_CONFIG    Cava terminal config file
+#   NURONEKO_CAVA_CONFIG        Deprecated compatibility alias
+#   NURONEKO_NOTIFY_BACKEND     auto | mako | swaync | none (default: auto)
+#   NURONEKO_WALL_DURATION      Transition duration in seconds (default: 0.65)
+#   NURONEKO_WALL_FPS           Transition frame rate (default: 60)
+#   NURONEKO_WALL_BEZIER        Transition cubic-bezier curve
+
+set -euo pipefail
+
+# -----------------------------------------------------------------------------
+# Shared library and configuration
+# -----------------------------------------------------------------------------
+NURONEKO_COMMON="${NURONEKO_COMMON:-$HOME/.local/lib/nuroneko/common.sh}"
+[[ -r "$NURONEKO_COMMON" ]] || { printf 'wallpaper: missing %s\n' "$NURONEKO_COMMON" >&2; exit 127; }
+# shellcheck source=/dev/null
+source "$NURONEKO_COMMON"
+
+readonly WALL_DIR="${NURONEKO_WALL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/wallpapers}"
+readonly CURRENT="$WALL_DIR/current"
+
+readonly RANDOM_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/wallpaper-random"
+readonly QUEUE="$RANDOM_CACHE/queue.nul"
+
+readonly THUMB_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/wallpaper-thumbs/16x9"
+readonly ROFI_THEME="${NURONEKO_WALL_ROFI_THEME:-${XDG_CONFIG_HOME:-$HOME/.config}/rofi/themes/selecting.rasi}"
+readonly THUMB_W="${NURONEKO_WALL_THUMB_W:-480}"
+readonly THUMB_H="${NURONEKO_WALL_THUMB_H:-270}"
+
+readonly ROFI_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/rofi"
+readonly ROFI_WALL="${NURONEKO_ROFI_WALL:-$ROFI_CACHE/wallpaper.png}"
+
+readonly THEME_CACHE="${NURONEKO_THEME_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/nuroneko/wallpaper-theme}"
+readonly DYNAMIC_CSS="${NURONEKO_DYNAMIC_CSS:-${XDG_CONFIG_HOME:-$HOME/.config}/waybar/themes/nuroneko-dynamic.css}"
+readonly THEME_LOG="$THEME_CACHE/wallpaper.log"
+readonly THEME_REFRESH_CMD="${NURONEKO_THEME_REFRESH_CMD:-wallpaper-theme}"
+readonly MAKO_CONFIG="${NURONEKO_MAKO_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/mako/config}"
+readonly MAKO_COLORS="${NURONEKO_MAKO_COLORS:-${XDG_CONFIG_HOME:-$HOME/.config}/mako/colors}"
+readonly PALETTE_JSON="${NURONEKO_PALETTE_JSON:-${XDG_CONFIG_HOME:-$HOME/.config}/nuroneko/palette.json}"
+readonly WAYBAR_STYLE="${NURONEKO_WAYBAR_STYLE:-${XDG_CONFIG_HOME:-$HOME/.config}/waybar/style.css}"
+readonly CAVA_TUI_CONFIG="${NURONEKO_CAVA_TUI_CONFIG:-${NURONEKO_CAVA_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/cava/config}}"
+readonly NOTIFY_BACKEND="${NURONEKO_NOTIFY_BACKEND:-auto}"
+
+readonly TRANSITION_DURATION="${NURONEKO_WALL_DURATION:-0.65}"
+readonly TRANSITION_FPS="${NURONEKO_WALL_FPS:-60}"
+readonly TRANSITION_BEZIER="${NURONEKO_WALL_BEZIER:-.25,1,.5,1}"
+readonly ROFI_SIZE=500
+
+# -----------------------------------------------------------------------------
+# Shared file and ImageMagick helpers
+# -----------------------------------------------------------------------------
+find_wallpapers() {
+    find "$WALL_DIR" -maxdepth 1 -type f \
+        \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.gif' \) \
+        -print0 2>/dev/null || true
+}
+
+replace_current_link() {
+    local target="$1" tmp_link
+
+    # Build the new symlink beside CURRENT, then rename it atomically.
+    tmp_link=$(mktemp "$WALL_DIR/.current.XXXXXX") || return 1
+    rm -f -- "$tmp_link"
+
+    if ! ln -s -- "$target" "$tmp_link"; then
+        rm -f -- "$tmp_link"
+        return 1
+    fi
+
+    if ! mv -Tf -- "$tmp_link" "$CURRENT"; then
+        rm -f -- "$tmp_link"
+        return 1
+    fi
+}
+
+set_magick_limits() {
+    export MAGICK_THREAD_LIMIT=1
+    export MAGICK_MEMORY_LIMIT=256MiB
+    export MAGICK_MAP_LIMIT=512MiB
+}
+
+# -----------------------------------------------------------------------------
+# Dynamic theme refresh, notification daemon, and Cava sync
+# -----------------------------------------------------------------------------
+log_theme() {
+    printf '[%s] %s\n' "$(date '+%F %T')" "$*" >> "$THEME_LOG"
+}
+
+mako_uses_config() {
+    local cfg="$1" pid arg expect_config
+
+    while IFS= read -r pid; do
+        [[ -r "/proc/$pid/cmdline" ]] || continue
+        expect_config=false
+
+        while IFS= read -r -d '' arg; do
+            if [[ "$expect_config" == true ]]; then
+                [[ "$arg" == "$cfg" ]] && return 0
+                expect_config=false
+            fi
+            case "$arg" in
+                -c|--config) expect_config=true ;;
+                --config=*) [[ "${arg#*=}" == "$cfg" ]] && return 0 ;;
+            esac
+        done < "/proc/$pid/cmdline"
+    done < <(pgrep -u "$UID" -x mako 2>/dev/null || true)
+
+    return 1
+}
+
+reload_terminal_cava() {
+    local pid arg is_waybar
+
+    while IFS= read -r pid; do
+        [[ -r "/proc/$pid/cmdline" ]] || continue
+        is_waybar=false
+
+        while IFS= read -r -d '' arg; do
+            if [[ "${arg##*/}" == "config-waybar" ]]; then
+                is_waybar=true
+                break
+            fi
+        done < "/proc/$pid/cmdline"
+
+        [[ "$is_waybar" == true ]] && continue
+        if ! kill -s USR2 "$pid" 2>/dev/null; then
+            log_theme "Failed to reload terminal Cava (PID $pid)"
+        fi
+    done < <(pgrep -u "$UID" -x cava 2>/dev/null || true)
+}
+
+reload_notify_theme() {
+    local target="$1" runtime_dir notify_lock
+    runtime_dir="$(get_runtime_dir)" || return 1
+    notify_lock="$runtime_dir/nuroneko-${target}-sync-${UID}.lock"
+
+    (
+        exec 9>"$notify_lock"
+        flock -x 9
+
+        local tmp_runtime=""
+        trap '[[ -n "${tmp_runtime:-}" && -e "$tmp_runtime" ]] && rm -f -- "$tmp_runtime"' EXIT
+
+        if [[ "$target" == "swaync" ]]; then
+            pgrep -u "$UID" -x swaync >/dev/null 2>&1 || exit 0
+            command -v swaync-client >/dev/null 2>&1 || exit 0
+            swaync-client -rs 9>&- >/dev/null 2>&1 || log_theme "SwayNC CSS reload failed"
+            exit 0
+        fi
+
+        [[ "$target" == "mako" ]] || exit 0
+        command -v mako >/dev/null 2>&1 || exit 0
+        [[ -s "$MAKO_COLORS" && -f "$MAKO_CONFIG" ]] || exit 0
+
+        local runtime_mako="$runtime_dir/nuroneko-mako.conf"
+        tmp_runtime=$(mktemp "${runtime_mako}.XXXXXX") || exit 0
+        if ! awk '
+            /^\[/ && !inserted {
+                while ((getline line < colors) > 0) print line
+                close(colors)
+                print ""
+                inserted = 1
+            }
+            { print }
+            END {
+                if (!inserted) {
+                    print ""
+                    while ((getline line < colors) > 0) print line
+                    close(colors)
+                }
+            }
+        ' colors="$MAKO_COLORS" "$MAKO_CONFIG" > "$tmp_runtime"; then
+            exit 0
+        fi
+        mv -f -- "$tmp_runtime" "$runtime_mako"
+        tmp_runtime=""
+
+        if mako_uses_config "$runtime_mako" && command -v makoctl >/dev/null 2>&1; then
+            makoctl reload 9>&- >/dev/null 2>&1 || log_theme "Mako reload failed"
+            exit 0
+        fi
+
+        pkill -u "$UID" -x mako >/dev/null 2>&1 || true
+        for _ in {1..20}; do
+            pgrep -u "$UID" -x mako >/dev/null 2>&1 || break
+            sleep 0.05
+        done
+        nohup mako -c "$runtime_mako" </dev/null >/dev/null 2>&1 9>&- &
+    ) >/dev/null 2>&1 &
+}
+
+refresh_theme() {
+    local wallpaper_image="${1:-}"
+    mkdir -p -- "$THEME_CACHE"
+
+    if ! command -v "$THEME_REFRESH_CMD" >/dev/null 2>&1; then
+        log_theme "Theme refresh command not found: $THEME_REFRESH_CMD"
+        return 0
+    fi
+
+    # Pass resolved paths to Rust even when values came from the sourced config.
+    export NURONEKO_DYNAMIC_CSS="$DYNAMIC_CSS"
+    export NURONEKO_WAYBAR_STYLE="$WAYBAR_STYLE"
+    export NURONEKO_PALETTE_JSON="$PALETTE_JSON"
+    export NURONEKO_MAKO_COLORS="$MAKO_COLORS"
+    export NURONEKO_CAVA_TUI_CONFIG="$CAVA_TUI_CONFIG"
+    export NURONEKO_WALL_CURRENT="$CURRENT"
+    export NURONEKO_WALL_CHECK_CURRENT=1
+    export NURONEKO_THEME_CACHE_DIR="$THEME_CACHE"
+
+    local cava_before="" cava_after=""
+    if [[ -f "$CAVA_TUI_CONFIG" ]]; then
+        cava_before=$(stat -c '%i:%s:%y' "$CAVA_TUI_CONFIG" 2>/dev/null || true)
+    fi
+
+    # Generate every theme artifact before reloading any desktop application.
+    if ! nice -n 15 "$THEME_REFRESH_CMD" --sync "$wallpaper_image" >>"$THEME_LOG" 2>&1; then
+        log_theme "Theme refresh failed for: $wallpaper_image"
+        return 0
+    fi
+
+    if [[ -f "$CAVA_TUI_CONFIG" ]]; then
+        cava_after=$(stat -c '%i:%s:%y' "$CAVA_TUI_CONFIG" 2>/dev/null || true)
+    fi
+    if [[ -n "$cava_before" && "$cava_before" != "$cava_after" ]]; then
+        reload_terminal_cava
+    fi
+
+    case "$NOTIFY_BACKEND" in
+        mako|swaync)
+            reload_notify_theme "$NOTIFY_BACKEND"
+            ;;
+        none)
+            ;;
+        auto)
+            # Select only a running daemon; stale config files must not start Mako.
+            if pgrep -u "$UID" -x mako >/dev/null 2>&1; then
+                reload_notify_theme mako
+            elif pgrep -u "$UID" -x swaync >/dev/null 2>&1; then
+                reload_notify_theme swaync
+            fi
+            ;;
+    esac
+}
+
+case "$NOTIFY_BACKEND" in
+    auto|mako|swaync|none) ;;
+    *)
+        printf 'wallpaper: invalid NURONEKO_NOTIFY_BACKEND: %s\n' "$NOTIFY_BACKEND" >&2
+        exit 2
+        ;;
+esac
+
+# -----------------------------------------------------------------------------
+# Daemon startup and Rofi cache rendering
+# -----------------------------------------------------------------------------
+ensure_daemon() {
+    require_cmds "Wallpaper" awww awww-daemon flock
+
+    local daemon_lock
+    daemon_lock="$(get_runtime_dir)/nuroneko-awww-daemon-${UID}.lock"
+
+    (
+        exec 9>"$daemon_lock"
+        flock -x 9
+
+        if ! awww query >/dev/null 2>&1; then
+            awww-daemon --format xrgb >/dev/null 2>&1 9>&- &
+            local ready=false
+            for _ in {1..30}; do
+                if awww query >/dev/null 2>&1; then
+                    ready=true
+                    break
+                fi
+                sleep 0.05
+            done
+            if [[ "$ready" != true ]]; then
+                notify "Wallpaper" "Failed to start awww-daemon"
+                exit 1
+            fi
+        fi
+    )
+}
+
+render_rofi_wallpaper() {
+    local fallback_img="$1"
+    local render_lock rofi_dir rofi_stamp
+    render_lock="$(get_runtime_dir)/nuroneko-wallpaper-render-${UID}.lock"
+    rofi_dir="$(dirname -- "$ROFI_WALL")"
+    rofi_stamp="$rofi_dir/.wallpaper.src"
+
+    (
+        exec 9>"$render_lock"
+        flock -n 9 || exit 0
+
+        local tmp_rofi=""
+# shellcheck disable=SC2329
+cleanup_render() {
+    [[ -n "$tmp_rofi" && -e "$tmp_rofi" ]] && rm -f -- "$tmp_rofi"
+}
+        trap cleanup_render EXIT
+
+        mkdir -p -- "$rofi_dir"
+        set_magick_limits
+
+        local last_rendered="" target_img=""
+        while true; do
+            target_img=$(realpath "$CURRENT" 2>/dev/null || printf '%s' "$fallback_img")
+            [[ -f "$target_img" ]] || break
+            [[ "$target_img" == "$last_rendered" ]] && break
+
+            if [[ -s "$ROFI_WALL" && -f "$rofi_stamp" && "$(<"$rofi_stamp")" == "$target_img" && ! "$target_img" -nt "$ROFI_WALL" ]]; then
+                last_rendered="$target_img"
+                continue
+            fi
+
+            tmp_rofi=$(mktemp "$rofi_dir/.wallpaper.XXXXXX.png")
+
+            if command -v magick >/dev/null 2>&1; then
+                nice -n 15 magick -define jpeg:size=1000x1000 "${target_img}[0]" \
+                    -auto-orient \
+                    -resize "${ROFI_SIZE}x${ROFI_SIZE}^" \
+                    -gravity center \
+                    -extent "${ROFI_SIZE}x${ROFI_SIZE}" \
+                    "$tmp_rofi" 9>&-
+            elif command -v ffmpeg >/dev/null 2>&1; then
+                nice -n 15 ffmpeg -loglevel error -y -i "$target_img" \
+                    -vf "scale='if(gt(iw,ih),-1,${ROFI_SIZE})':'if(gt(iw,ih),${ROFI_SIZE},-1)',crop=${ROFI_SIZE}:${ROFI_SIZE}" \
+                    -frames:v 1 "$tmp_rofi" 9>&-
+            else
+                cp -f -- "$target_img" "$tmp_rofi"
+            fi
+
+            mv -f -- "$tmp_rofi" "$ROFI_WALL"
+            tmp_rofi=""
+            printf '%s\n' "$target_img" > "$rofi_stamp"
+            last_rendered="$target_img"
+        done
+    ) >/dev/null 2>&1 &
+}
+
+# -----------------------------------------------------------------------------
+# Wallpaper selection, random queue, and application
+# -----------------------------------------------------------------------------
+cmd_set() {
+    require_cmds "Wallpaper" awww awww-daemon flock realpath
+
+    local img="${1:-}"
+    if [[ -z "$img" || ! -f "$img" ]]; then
+        notify "Wallpaper" "Wallpaper file not found"
+        exit 1
+    fi
+    img="$(realpath -- "$img")"
+
+    mkdir -p -- "$WALL_DIR" "$(dirname -- "$ROFI_WALL")"
+    ensure_daemon
+
+    local old_current
+    old_current="$(realpath "$CURRENT" 2>/dev/null || true)"
+    if ! replace_current_link "$img"; then
+        notify "Wallpaper" "Failed to update current wallpaper link"
+        exit 1
+    fi
+
+    restore_prev() {
+        if [[ -n "$old_current" && -f "$old_current" ]]; then
+            replace_current_link "$old_current" || log_theme "Failed to restore previous wallpaper link"
+        else
+            rm -f -- "$CURRENT"
+        fi
+    }
+
+    local -a transitions=(grow outer wipe)
+    local transition="${transitions[$(( RANDOM % ${#transitions[@]} ))]}"
+    local -a transition_args=(
+        --transition-type "$transition"
+        --transition-bezier "$TRANSITION_BEZIER"
+        --transition-duration "$TRANSITION_DURATION"
+        --transition-fps "$TRANSITION_FPS"
+    )
+
+    if [[ "$transition" == "wipe" ]]; then
+        local -a angles=(45 135 225 315)
+        transition_args+=(--transition-angle "${angles[$(( RANDOM % ${#angles[@]} ))]}")
+    else
+        local pos_x pos_y
+        printf -v pos_x '0.%02d' "$(( 20 + RANDOM % 61 ))"
+        printf -v pos_y '0.%02d' "$(( 20 + RANDOM % 61 ))"
+        transition_args+=(--transition-pos "$pos_x,$pos_y")
+    fi
+
+    if ! awww img "$img" --resize crop --filter Bilinear "${transition_args[@]}"; then
+        restore_prev
+        notify "Wallpaper" "Failed to apply wallpaper"
+        exit 1
+    fi
+
+    refresh_theme "$img"
+    render_rofi_wallpaper "$img"
+}
+
+pick_random_wallpaper() {
+    local queue_lock
+    queue_lock="$(get_runtime_dir)/nuroneko-wallpaper-queue-${UID}.lock"
+
+    # Scope the queue lock descriptor to this subshell so it closes before cmd_set runs.
+    (
+        exec 8>"$queue_lock"
+        flock -x 8
+
+        rebuild_queue() {
+            local tmp_q
+            tmp_q=$(mktemp "$RANDOM_CACHE/.queue.XXXXXX")
+            find_wallpapers | shuf -z > "$tmp_q" || true
+            mv -f -- "$tmp_q" "$QUEUE"
+        }
+
+        pop_next() {
+            [[ -s "$QUEUE" ]] || return 1
+            local -a lines=()
+            mapfile -d '' -t lines < "$QUEUE"
+
+            local i candidate tmp_q
+            for (( i = 0; i < ${#lines[@]}; i++ )); do
+                candidate="${lines[$i]}"
+                if [[ -f "$candidate" ]]; then
+                    tmp_q=$(mktemp "$RANDOM_CACHE/.queue.XXXXXX")
+                    if (( i + 1 < ${#lines[@]} )); then
+                        printf '%s\0' "${lines[@]:i+1}" > "$tmp_q"
+                    fi
+                    mv -f -- "$tmp_q" "$QUEUE"
+                    printf '%s\n' "$candidate"
+                    return 0
+                fi
+            done
+
+            : > "$QUEUE"
+            return 1
+        }
+
+        [[ ! -s "$QUEUE" ]] && rebuild_queue
+
+        if ! pop_next; then
+            rebuild_queue
+            pop_next || exit 1
+        fi
+    )
+}
+
+cmd_random() {
+    require_cmds "Wallpaper" awww awww-daemon flock realpath shuf
+    mkdir -p -- "$RANDOM_CACHE"
+
+    local img
+    if ! img=$(pick_random_wallpaper); then
+        notify "Wallpaper" "No wallpapers found in $WALL_DIR"
+        exit 1
+    fi
+
+    cmd_set "$img"
+}
+
+generate_thumbs_worker() {
+    local thumb_lock="$1"
+    shift
+    local -a items=("$@")
+    (( ${#items[@]} > 0 )) || return 0
+    command -v magick >/dev/null 2>&1 || return 0
+
+    (
+        exec 9>"$thumb_lock"
+        flock -n 9 || exit 0
+        set_magick_limits
+
+        printf '%s\0' "${items[@]}" | xargs -0 -r -P 2 -I {} bash -c '
+            img="$1"
+            thumb_dir="$2"
+            size="$3"
+            thumb="$thumb_dir/${img##*/}.png"
+
+            [[ -f "$thumb" && ! "$img" -nt "$thumb" ]] && exit 0
+
+            tmp=$(mktemp "$thumb_dir/.thumb.XXXXXX.png") || exit 1
+            if nice -n 15 magick -define jpeg:size=960x540 "${img}[0]" \
+                -thumbnail "${size}^" -gravity center -extent "$size" "$tmp" 9>&- 2>/dev/null; then
+                mv -f -- "$tmp" "$thumb"
+            else
+                rm -f -- "$tmp"
+            fi
+        ' _ {} "$THUMB_DIR" "${THUMB_W}x${THUMB_H}"
+    ) >/dev/null 2>&1 &
+}
+
+cmd_select() {
+    if [[ -n "${1:-}" && -f "$1" ]]; then
+        cmd_set "$1"
+        return 0
+    fi
+
+    require_cmds "Wallpaper" rofi flock
+    mkdir -p -- "$THUMB_DIR"
+
+    local -a images=()
+    mapfile -d '' -t images < <(find_wallpapers | sort -z)
+
+    if (( ${#images[@]} == 0 )); then
+        notify "Wallpaper" "No wallpapers found in $WALL_DIR"
+        exit 0
+    fi
+
+    declare -A valid_thumbs=()
+    local -a to_generate=()
+    local img base thumb
+
+    for img in "${images[@]}"; do
+        base="${img##*/}"
+        thumb="$THUMB_DIR/$base.png"
+        valid_thumbs["$thumb"]=1
+        if [[ ! -f "$thumb" || "$img" -nt "$thumb" ]]; then
+            to_generate+=("$img")
+        fi
+    done
+
+    local existing_thumb
+    while IFS= read -r -d '' existing_thumb; do
+        [[ -z "${valid_thumbs[$existing_thumb]:-}" ]] && rm -f -- "$existing_thumb"
+    done < <(find "$THUMB_DIR" -maxdepth 1 -type f -name '*.png' -print0 2>/dev/null)
+
+    if (( ${#to_generate[@]} > 0 )) && command -v magick >/dev/null 2>&1; then
+        local thumb_lock
+        thumb_lock="$(get_runtime_dir)/nuroneko-wallpaper-thumbs-${UID}.lock"
+
+        (( ${#to_generate[@]} > 5 )) && \
+            notify "Wallpaper" "Generating ${#to_generate[@]} thumbnails in background..."
+        generate_thumbs_worker "$thumb_lock" "${to_generate[@]}"
+    fi
+
+    local -a rofi_args=(-dmenu -i -show-icons -p "Wallpaper")
+    [[ -r "$ROFI_THEME" ]] && rofi_args+=(-theme "$ROFI_THEME")
+
+    local selected
+    selected=$(
+        for img in "${images[@]}"; do
+            base="${img##*/}"
+            thumb="$THUMB_DIR/$base.png"
+            [[ -f "$thumb" ]] || thumb="$img"
+            printf '%s\0icon\x1f%s\n' "$base" "$thumb"
+        done | rofi "${rofi_args[@]}"
+    ) || exit 0
+
+    [[ -n "$selected" ]] || exit 0
+    cmd_set "$WALL_DIR/$selected"
+}
+
+cmd_restore() {
+    require_cmds "Wallpaper" realpath
+    local target
+    target=$(realpath "$CURRENT" 2>/dev/null || true)
+    [[ -f "$target" ]] && cmd_set "$target"
+}
+
+# -----------------------------------------------------------------------------
+# CLI entry point (supports symlink names and subcommands)
+# -----------------------------------------------------------------------------
+case "${0##*/}" in
+    wallpaper-random) cmd_random ;;
+    wallpaper-select) cmd_select "$@" ;;
+    wallpaper-set)    cmd_set "$@" ;;
+    *)
+        case "${1:-}" in
+            random)  cmd_random ;;
+            select)  shift; cmd_select "$@" ;;
+            set)     shift; cmd_set "$@" ;;
+            restore) cmd_restore ;;
+            *)
+                if [[ -n "${1:-}" && -f "$1" ]]; then
+                    cmd_set "$1"
+                else
+                    printf 'Usage: wallpaper {random|select|set <file>|restore}\n' >&2
+                    exit 1
+                fi
+                ;;
+        esac
+        ;;
+esac

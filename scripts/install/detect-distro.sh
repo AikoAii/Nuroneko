@@ -1,40 +1,34 @@
 #!/usr/bin/env bash
-# scripts/install/detect-distro.sh — Detect Linux distribution
+# Detect Linux distribution via /etc/os-release.
 
 detect_distro() {
-  info "Detecting Linux distribution..."
+  [[ -r /etc/os-release ]] || { error "/etc/os-release not found"; return 1; }
 
-  if [[ ! -f /etc/os-release ]]; then
-    error "Cannot detect OS: /etc/os-release not found"
-  fi
-
+  local os_id="" os_like="" os_pretty="Linux"
   # shellcheck source=/dev/null
   source /etc/os-release
+  os_id="${ID:-unknown}"
+  os_like="${ID_LIKE:-}"
+  os_pretty="${PRETTY_NAME:-Linux}"
 
-  local detected_id="${ID:-unknown}"
-  local detected_like="${ID_LIKE:-}"
-  local detected_name="${PRETTY_NAME:-Linux}"
+  export DISTRO_NAME="$os_pretty"
 
-  export DISTRO_NAME="$detected_name"
-
-  case "$detected_id" in
+  case "$os_id" in
     arch)
       export DISTRO="arch"
-      export DISTRO_FAMILY="arch"
-      ok "Detected distribution: $detected_name (Arch Linux)"
+      ok "Distro: $os_pretty (arch)"
       ;;
     artix)
       export DISTRO="artix"
-      export DISTRO_FAMILY="arch"
-      ok "Detected distribution: $detected_name (Artix Linux)"
+      ok "Distro: $os_pretty (artix)"
       ;;
     *)
-      if [[ "$detected_like" == *"arch"* ]]; then
-        export DISTRO="$detected_id"
-        export DISTRO_FAMILY="arch"
-        ok "Detected distribution: $detected_name (Arch-based)"
+      if [[ "$os_like" == *"arch"* ]]; then
+        export DISTRO="$os_id"
+        ok "Distro: $os_pretty (arch-like)"
       else
-        error "Unsupported distribution: $detected_name (Currently only Arch Linux and Artix Linux are supported)"
+        error "Unsupported distribution: $os_pretty (Arch or Artix required)"
+        return 1
       fi
       ;;
   esac

@@ -1,0 +1,564 @@
+#!/usr/bin/env bash
+#
+# bar-info - Waybar status helper.
+#
+# Usage:
+#   bar-info battery
+#   bar-info dnd [toggle|panel]
+#   bar-info dnd-toggle | dnd-panel
+#   bar-info updates [--refresh]
+#
+# Environment:
+#   NURONEKO_COMMON           Shared helper library path
+#   NURONEKO_NOTIFY_BACKEND   auto | mako | swaync (default: auto)
+#   NURONEKO_DND_TIMEOUT      DND query timeout (default: 2)
+#   NURONEKO_UPDATES_TTL      Update cache lifetime (default: 1800)
+#   NURONEKO_UPDATES_COOLDOWN Retry delay after failure (default: 300)
+
+set -uo pipefail
+shopt -s nullglob
+umask 077
+
+# Configuration
+NURONEKO_COMMON="${NURONEKO_COMMON:-$HOME/.local/lib/nuroneko/common.sh}"
+[[ -r "$NURONEKO_COMMON" ]] || { printf 'bar-info: missing %s\n' "$NURONEKO_COMMON" >&2; exit 127; }
+# shellcheck source=/dev/null
+source "$NURONEKO_COMMON"
+
+readonly NOTIFY_BACKEND="${NURONEKO_NOTIFY_BACKEND:-auto}"
+readonly DND_TIMEOUT="${NURONEKO_DND_TIMEOUT:-2}"
+
+# Do Not Disturb
+detect_notify_backend() {
+    case "$NOTIFY_BACKEND" in
+        mako|swaync)
+            printf '%s\n' "$NOTIFY_BACKEND"
+            return 0
+            ;;
+        auto|*)
+            if pgrep -x mako >/dev/null 2>&1; then
+                printf 'mako\n'
+                return 0
+            elif pgrep -x swaync >/dev/null 2>&1; then
+                printf 'swaync\n'
+                return 0
+            fi
+            ;;
+    esac
+    return 1
+}
+
+query_dnd() {
+    local backend="$1" out="" rc=0
+
+    case "$backend" in
+        mako)
+            command -v makoctl >/dev/null 2>&1 || return 2
+            pgrep -x mako >/dev/null 2>&1 || return 2
+            out=$(run_timed "$DND_TIMEOUT" makoctl mode) || rc=$?
+            ;;
+        swaync)
+            command -v swaync-client >/dev/null 2>&1 || return 2
+            pgrep -x swaync >/dev/null 2>&1 || return 2
+            out=$(run_timed "$DND_TIMEOUT" swaync-client -D) || rc=$?
+            ;;
+        *)
+            return 2
+            ;;
+    esac
+
+    if (( rc == 124 )); then
+        emit "󰂚" "unknown" "DND: ${backend} query timed out"
+        return 0
+    elif (( rc != 0 )); then
+        emit "󰂚" "unknown" "DND: unable to read ${backend} status"
+        return 0
+    fi
+
+    case "$backend" in
+        mako)
+            if grep -qx 'dnd' <<< "$out"; then
+                emit "󰂛" "enabled" "Do Not Disturb: Enabled (Mako)"
+            else
+                emit "󰂚" "disabled" "Do Not Disturb: Disabled (Mako)"
+            fi
+            ;;
+        swaync)
+            case "$out" in
+                true)  emit "󰂛" "enabled" "Do Not Disturb: Enabled (SwayNC)" ;;
+                false) emit "󰂚" "disabled" "Do Not Disturb: Disabled (SwayNC)" ;;
+                *)     emit "󰂚" "unknown" "DND: unknown status" ;;
+            esac
+            ;;
+    esac
+    return 0
+}
+
+cmd_dnd() {
+    case "$NOTIFY_BACKEND" in
+        mako|swaync)
+            query_dnd "$NOTIFY_BACKEND" && return 0
+            emit "󰂚" "unknown" "DND: ${NOTIFY_BACKEND} daemon not running"
+            ;;
+        auto|*)
+            query_dnd mako && return 0
+            query_dnd swaync && return 0
+            emit "󰂚" "unknown" "DND: notification daemon not running"
+            ;;
+    esac
+}
+
+cmd_dnd_toggle() {
+    local backend
+    backend=$(detect_notify_backend) || return 1
+
+    case "$backend" in
+        mako)
+            command -v makoctl >/dev/null 2>&1 || return 1
+            run_timed "$DND_TIMEOUT" makoctl mode -t dnd >/dev/null || return 1
+            ;;
+        swaync)
+            command -v swaync-client >/dev/null 2>&1 || return 1
+            run_timed "$DND_TIMEOUT" swaync-client -d -sw >/dev/null || return 1
+            ;;
+    esac
+
+    notify_waybar "$SIG_DND"
+}
+
+cmd_dnd_panel() {
+    local backend
+    backend=$(detect_notify_backend) || return 1
+
+    case "$backend" in
+        mako)
+            command -v makoctl >/dev/null 2>&1 || return 1
+            run_timed "$DND_TIMEOUT" makoctl restore >/dev/null || true
+            ;;
+        swaync)
+            command -v swaync-client >/dev/null 2>&1 || return 1
+            run_timed "$DND_TIMEOUT" swaync-client -t -sw >/dev/null || true
+            ;;
+    esac
+}
+
+# Battery
+read_uint_file() {
+    local file="$1" val=""
+    [[ -r "$file" ]] || return 1
+    IFS= read -r val < "$file" || return 1
+    [[ "$val" =~ ^[0-9]+$ ]] || return 1
+    printf '%d\n' "$((10#$val))"
+}
+
+cmd_battery() {
+    local bats=() candidate
+    for candidate in /sys/class/power_supply/BAT*; do
+        if [[ -d "$candidate" && -r "$candidate/capacity" && -r "$candidate/status" ]]; then
+            bats+=("$candidate")
+        fi
+    done
+
+    if (( ${#bats[@]} == 0 )); then
+        emit "󱟩" "unknown" "Battery not found"
+        return 0
+    fi
+
+    local bat cap st status="" unit=""
+    local cap_sum=0 valid_caps=0 total_now=0 total_full=0 total_rate=0
+
+    for bat in "${bats[@]}"; do
+        cap=$(read_uint_file "$bat/capacity") || continue
+        (( cap > 100 )) && cap=100
+        IFS= read -r st < "$bat/status" || st="Unknown"
+
+        (( cap_sum += cap ))
+        (( valid_caps++ ))
+
+        if [[ "$st" == "Charging" ]]; then
+            status="Charging"
+        elif [[ "$st" == "Discharging" && "$status" != "Charging" ]]; then
+            status="Discharging"
+        elif [[ -z "$status" ]]; then
+            status="$st"
+        fi
+
+        local b_now=0 b_full=0 b_rate=0 b_unit=""
+        if b_now=$(read_uint_file "$bat/energy_now"); then
+            b_unit="energy"
+            b_full=$(read_uint_file "$bat/energy_full") || b_full=0
+            b_rate=$(read_uint_file "$bat/power_now") || b_rate=0
+        elif b_now=$(read_uint_file "$bat/charge_now"); then
+            b_unit="charge"
+            b_full=$(read_uint_file "$bat/charge_full") || b_full=0
+            b_rate=$(read_uint_file "$bat/current_now") || b_rate=0
+        fi
+
+        if [[ -n "$b_unit" ]] && (( b_full > 0 )) && [[ -z "$unit" || "$unit" == "$b_unit" ]]; then
+            unit="$b_unit"
+            (( total_now += b_now ))
+            (( total_full += b_full ))
+            if [[ "$st" == "Charging" || "$st" == "Discharging" ]]; then
+                (( total_rate += b_rate ))
+            fi
+        else
+            unit="fallback"
+        fi
+    done
+
+    if (( valid_caps == 0 )); then
+        emit "󱟩" "unknown" "Invalid battery data"
+        return 0
+    fi
+
+    local capacity
+    if [[ "$unit" != "fallback" && -n "$unit" ]] && (( total_full > 0 )); then
+        capacity=$(( total_now * 100 / total_full ))
+        (( capacity > 100 )) && capacity=100
+    else
+        capacity=$(( cap_sum / valid_caps ))
+    fi
+
+    local estimate="" remaining=0 minutes=0
+    if [[ "$unit" != "fallback" && -n "$unit" ]] && (( total_rate > 0 )); then
+        if [[ "$status" == "Charging" ]] && (( total_full > total_now )); then
+            remaining=$(( total_full - total_now ))
+        elif [[ "$status" == "Discharging" ]]; then
+            remaining="$total_now"
+        fi
+
+        if (( remaining > 0 )); then
+            minutes=$(( remaining * 60 / total_rate ))
+            estimate="$((minutes / 60))h $((minutes % 60))m"
+        fi
+    fi
+
+    local state_file previous=""
+    state_file="$(get_runtime_dir)/nuroneko-battery-warning"
+
+    if [[ "$status" == "Charging" ]] || (( capacity > 20 )); then
+        rm -f -- "$state_file"
+    fi
+    [[ -r "$state_file" ]] && { IFS= read -r previous < "$state_file" || true; }
+
+    notify_bat() {
+        if command -v notify-send >/dev/null 2>&1 &&
+           notify-send -u critical -a "Nuroneko" "$2" "$3" >/dev/null 2>&1; then
+            printf '%s\n' "$1" > "$state_file"
+        fi
+    }
+
+    if [[ "$status" == "Discharging" ]]; then
+        if (( capacity <= 10 )) && [[ "$previous" != "critical" ]]; then
+            notify_bat "critical" "Critical Battery" "Battery is at ${capacity}%. Connect your charger now."
+        elif (( capacity <= 20 )) && [[ "$previous" != "warning" && "$previous" != "critical" ]]; then
+            notify_bat "warning" "Low Battery" "Battery is at ${capacity}%. Please connect your charger."
+        fi
+    fi
+
+    local icon class detail
+    if   [[ "$status" == "Charging" ]]; then icon="󰂄"
+    elif (( capacity >= 95 )); then icon="󰁹"
+    elif (( capacity >= 80 )); then icon="󰂂"
+    elif (( capacity >= 60 )); then icon="󰂀"
+    elif (( capacity >= 40 )); then icon="󰁾"
+    elif (( capacity >= 20 )); then icon="󰁻"
+    else icon="󰂎"
+    fi
+
+    if   [[ "$status" == "Charging" ]]; then class="charging"
+    elif (( capacity <= 10 )); then class="critical"
+    elif (( capacity <= 25 )); then class="warning"
+    else class="normal"
+    fi
+
+    case "$status" in
+        Charging)    detail="Full in ${estimate:-unavailable}" ;;
+        Discharging) detail="${estimate:-Calculating...} remaining" ;;
+        Full)        detail="Fully charged" ;;
+        *)           detail="Time estimate unavailable" ;;
+    esac
+
+    local bat_note=""
+    (( valid_caps > 1 )) && bat_note=" (${valid_caps} batteries)"
+    emit "$icon $capacity%" "$class" "Battery: ${capacity}%${bat_note}"$'\n'"Status: ${status}"$'\n'"${detail}"
+}
+
+# System updates
+has_default_route() {
+    command -v ip >/dev/null 2>&1 || return 0
+    [[ -n "$(ip -4 route show default 2>/dev/null)" ]] ||
+        [[ -n "$(ip -6 route show default 2>/dev/null)" ]]
+}
+
+run_check_cmd() {
+    local limit="$1" err_file="" rc=0
+    shift
+    CHECK_OUT=""
+    CHECK_ERR=""
+
+    err_file=$(mktemp "$state_dir/.check_err.XXXXXX" 2>/dev/null || true)
+    if [[ -n "$err_file" ]]; then
+        CHECK_OUT=$(timeout -k 5 "$limit" "$@" 9>&- 2>"$err_file") || rc=$?
+        CHECK_ERR=$(strip_ansi "$(<"$err_file")")
+        rm -f -- "$err_file"
+    else
+        CHECK_OUT=$(timeout -k 5 "$limit" "$@" 9>&- 2>/dev/null) || rc=$?
+    fi
+    return "$rc"
+}
+
+save_updates_state() {
+    local target="$1" tmp_file
+    tmp_file=$(mktemp "${target%/*}/.updates.XXXXXX" 2>/dev/null) || return 1
+    {
+        printf 'REPO=%s\n' "$2"
+        printf 'AUR=%s\n' "$3"
+        printf 'TIME=%s\n' "$4"
+        printf 'ATTEMPT=%s\n' "$5"
+        printf 'STATUS=%s\n' "$6"
+        printf 'DB_MTIME=%s\n' "$7"
+        printf 'BOOT_ID=%s\n' "$8"
+    } > "$tmp_file"
+    mv -f -- "$tmp_file" "$target" 2>/dev/null || rm -f -- "$tmp_file"
+}
+
+cmd_updates() {
+    if ! command -v flock >/dev/null 2>&1; then
+        emit "󰏗 ?" "unknown" "Updates: flock is required"
+        return 0
+    fi
+
+    if ! command -v checkupdates >/dev/null 2>&1; then
+        emit "󰏗 ?" "unknown" "Updates: checkupdates (pacman-contrib) not installed"
+        return 0
+    fi
+
+    local state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/nuroneko"
+    local state_file="$state_dir/updates.state"
+    local log_file="$state_dir/updates.log"
+    local lock_file
+    lock_file="$(get_runtime_dir)/nuroneko-updates-${UID}.lock"
+
+    local pacman_db="/var/lib/pacman/local"
+    local pacman_lock="/var/lib/pacman/db.lck"
+    local cache_ttl="${NURONEKO_UPDATES_TTL:-1800}"
+    local fail_cooldown="${NURONEKO_UPDATES_COOLDOWN:-300}"
+    local force_refresh=false
+
+    [[ "${1:-}" == "--refresh" ]] && force_refresh=true
+    mkdir -p -- "$state_dir"
+
+    local cur_boot_id=""
+    if [[ -r /proc/sys/kernel/random/boot_id ]]; then
+        IFS= read -r cur_boot_id < /proc/sys/kernel/random/boot_id || true
+        cur_boot_id="${cur_boot_id//[[:space:]]/}"
+    fi
+
+    local helper=""
+    if command -v paru >/dev/null 2>&1; then
+        helper="paru"
+    elif command -v yay >/dev/null 2>&1; then
+        helper="yay"
+    fi
+
+    local db_mtime=0
+    [[ -d "$pacman_db" ]] && db_mtime=$(stat -c '%Y' "$pacman_db" 2>/dev/null || echo 0)
+    [[ "$db_mtime" =~ ^[0-9]+$ ]] || db_mtime=0
+
+    local now=0
+    printf -v now '%(%s)T' -1
+
+    local repo=0 aur=0 checked_at=0 last_attempt=0 aur_status="cached"
+    local saved_db_mtime=0 saved_boot_id="" has_cache=false
+
+    if [[ -r "$state_file" ]]; then
+        local k v c_repo="" c_aur="" c_time="" c_attempt="" c_status="" c_db="" c_boot=""
+        while IFS='=' read -r k v; do
+            case "$k" in
+                REPO)     c_repo="$v" ;;
+                AUR)      c_aur="$v" ;;
+                TIME)     c_time="$v" ;;
+                ATTEMPT)  c_attempt="$v" ;;
+                STATUS)   c_status="$v" ;;
+                DB_MTIME) c_db="$v" ;;
+                BOOT_ID)  c_boot="$v" ;;
+            esac
+        done < "$state_file"
+
+        if [[ "$c_repo" =~ ^[0-9]+$ && "$c_aur" =~ ^[0-9]+$ && "$c_time" =~ ^[0-9]+$ ]] && (( c_time <= now )); then
+            repo="$c_repo"
+            aur="$c_aur"
+            checked_at="$c_time"
+            [[ "$c_attempt" =~ ^[0-9]+$ && "$c_attempt" -le "$now" ]] && last_attempt="$c_attempt"
+            case "$c_status" in
+                ok|partial|cached) aur_status="$c_status" ;;
+                *)                 aur_status="cached" ;;
+            esac
+            [[ "$c_db" =~ ^[0-9]+$ ]] && saved_db_mtime="$c_db"
+            saved_boot_id="$c_boot"
+            has_cache=true
+        fi
+    fi
+
+    is_worker_running() {
+        ! flock -n "$lock_file" true 2>/dev/null
+    }
+
+    run_sync_worker() {
+        (
+            exec 9>"$lock_file"
+            flock -n 9 || exit 0
+
+            worker_cleanup() {
+                exec 9>&- 2>/dev/null || true
+                notify_waybar "$SIG_UPDATES"
+            }
+            trap worker_cleanup EXIT
+
+            notify_waybar "$SIG_UPDATES"
+
+            for _ in {1..30}; do
+                [[ ! -e "$pacman_lock" ]] && break
+                sleep 1
+            done
+            [[ -e "$pacman_lock" ]] && exit 0
+
+            local has_route=false
+            for _ in {1..10}; do
+                if has_default_route; then
+                    has_route=true
+                    break
+                fi
+                sleep 1
+            done
+
+            local new_repo="$repo" new_aur="$aur" new_time="$checked_at" new_status="$aur_status"
+            local cur_db_mtime="$saved_db_mtime" new_boot_id="$saved_boot_id" attempt_now=0
+            local CHECK_OUT="" CHECK_ERR="" rc=0 aur_rc=0
+            printf -v attempt_now '%(%s)T' -1
+
+            rotate_log_if_needed "$log_file"
+
+            if [[ "$has_route" == true ]]; then
+                run_check_cmd 30 checkupdates || rc=$?
+
+                if (( rc == 0 || rc == 2 )); then
+                    if (( rc == 2 )) || [[ -z "$CHECK_OUT" ]]; then
+                        new_repo=0
+                    else
+                        new_repo=$(awk 'NF { c++ } END { print c+0 }' <<< "$CHECK_OUT")
+                    fi
+
+                    if [[ -n "$helper" ]]; then
+                        run_check_cmd 25 "$helper" -Qua || aur_rc=$?
+                        if (( aur_rc == 0 )); then
+                            new_aur=$(awk 'NF { c++ } END { print c+0 }' <<< "$CHECK_OUT")
+                            new_status="ok"
+                        elif (( aur_rc == 1 )) && [[ -z "$CHECK_ERR" ]]; then
+                            new_aur=0
+                            new_status="ok"
+                        else
+                            new_status="partial"
+                            printf '[%(%F %T)T] AUR check failed (rc=%s): %s\n' -1 "$aur_rc" "$CHECK_ERR" >> "$log_file"
+                        fi
+                    else
+                        new_aur=0
+                        new_status="ok"
+                    fi
+
+                    printf -v new_time '%(%s)T' -1
+                    new_boot_id="$cur_boot_id"
+                    [[ -d "$pacman_db" ]] && cur_db_mtime=$(stat -c '%Y' "$pacman_db" 2>/dev/null || echo "$saved_db_mtime")
+                else
+                    new_status="cached"
+                    printf '[%(%F %T)T] checkupdates failed (rc=%s): %s\n' -1 "$rc" "$CHECK_ERR" >> "$log_file"
+                fi
+            else
+                new_status="cached"
+                printf '[%(%F %T)T] skipped check (no active default route)\n' -1 >> "$log_file"
+            fi
+
+            save_updates_state "$state_file" "$new_repo" "$new_aur" "$new_time" \
+                "$attempt_now" "$new_status" "$cur_db_mtime" "$new_boot_id"
+        ) >/dev/null 2>&1 &
+    }
+
+    local cache_expired=false cooldown_ok=false new_boot=false
+    (( checked_at == 0 || (now - checked_at) >= cache_ttl )) && cache_expired=true
+    (( last_attempt == 0 || (now - last_attempt) >= fail_cooldown )) && cooldown_ok=true
+    [[ -n "$cur_boot_id" && "$cur_boot_id" != "$saved_boot_id" ]] && new_boot=true
+
+    if [[ "$force_refresh" == true ]] ||
+       { [[ "$cooldown_ok" == true ]] && {
+           [[ "$new_boot" == true ]] ||
+           { [[ "$saved_db_mtime" != "$db_mtime" ]] && [[ ! -e "$pacman_lock" ]]; } ||
+           [[ "$cache_expired" == true ]]
+       }; }; then
+        run_sync_worker
+    fi
+
+    [[ "$force_refresh" == true ]] && return 0
+
+    local updates=$((repo + aur))
+    local icon class checked_label aur_label state_note=""
+
+    if (( checked_at > 0 )); then
+        printf -v checked_label '%(%d %b %H:%M)T' "$checked_at"
+    else
+        checked_label="Never"
+    fi
+
+    case "$aur_status" in
+        ok)      aur_label="$aur" ;;
+        partial) aur_label="$aur (partial)" ;;
+        *)
+            aur_label="$aur (saved)"
+            state_note=$'\n'"Mode: Using saved cache"
+            ;;
+    esac
+
+    if is_worker_running; then
+        icon="󰑐"
+        class="syncing"
+        state_note=$'\n'"Status: Checking for updates..."
+    elif (( updates > 0 )); then
+        icon="󰮯"
+        class="warning"
+    elif [[ "$has_cache" != true ]]; then
+        icon="󰏗"
+        class="normal"
+    elif [[ "$aur_status" == "partial" ]]; then
+        icon="󰊠"
+        class="partial"
+    else
+        icon="󰏗"
+        class="normal"
+    fi
+
+    local tooltip="Pacman Repo: ${repo}"$'\n'"AUR (${helper:-none}): ${aur_label}"$'\n'"Last Sync: ${checked_label}${state_note}"
+    emit "$icon $updates" "$class" "$tooltip"
+}
+
+# Command dispatch
+case "${1:-}" in
+    battery)    cmd_battery ;;
+    dnd)
+        case "${2:-}" in
+            toggle) cmd_dnd_toggle ;;
+            panel)  cmd_dnd_panel ;;
+            "")     cmd_dnd ;;
+            *)
+                printf 'Usage: bar-info dnd [toggle|panel]\n' >&2
+                exit 1
+                ;;
+        esac
+        ;;
+    dnd-toggle) cmd_dnd_toggle ;;
+    dnd-panel)  cmd_dnd_panel ;;
+    updates)    shift; cmd_updates "$@" ;;
+    *)
+        printf 'Usage: bar-info {battery|dnd [toggle|panel]|updates [--refresh]}\n' >&2
+        exit 1
+        ;;
+esac

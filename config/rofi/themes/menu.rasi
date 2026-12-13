@@ -1,0 +1,11 @@
+/* Nuroneko - Quick Menu (Rofi theme) */
+
+@theme "nuroneko"
+
+window {
+    width: 24em;
+}
+
+listview {
+    lines: 4;
+}

@@ -1,0 +1,86 @@
+/* Nuroneko - Wallpaper Selector (Rofi theme) */
+
+configuration {
+    show-icons: true;
+    font:       "JetBrainsMono Nerd Font 10";
+}
+
+@theme "theme"
+
+/* Window and container */
+window {
+    location:         center;
+    anchor:           center;
+    y-offset:         -1.2em;
+    width:            82%;
+    transparency:     "real";
+    fullscreen:       false;
+    border:           1px;
+    border-radius:    16px;
+    border-color:     @main-br;
+    background-color: @main-bg;
+    padding:          0em;
+}
+
+mainbox {
+    orientation:      vertical;
+    children:         [ listview ];
+    spacing:          0em;
+    padding:          0.55em;
+    background-color: transparent;
+}
+
+/* Horizontal thumbnail strip and card states */
+listview {
+    columns:          5;
+    lines:            1;
+    spacing:          8px;
+    padding:          0px;
+    layout:           vertical;
+    cycle:            true;
+    dynamic:          true;
+    scrollbar:        false;
+    fixed-height:     false;
+    fixed-columns:    true;
+    background-color: transparent;
+    text-color:       @main-fg;
+}
+
+element {
+    orientation:      vertical;
+    padding:          5px;
+    border:           1px;
+    border-radius:    10px;
+    border-color:     transparent;
+    cursor:           pointer;
+    background-color: @glass;
+    text-color:       @main-fg;
+}
+
+element normal.normal,
+element alternate.normal,
+element normal.active,
+element alternate.active {
+    background-color: @glass;
+    text-color:       @main-fg;
+}
+
+element selected.normal,
+element selected.active {
+    border-color:     @select-br;
+    background-color: @select-bg;
+    text-color:       @select-fg;
+}
+
+element-icon {
+    size:             250px;
+    border-radius:    8px;
+    horizontal-align: 0.5;
+    vertical-align:   0.5;
+    background-color: transparent;
+    text-color:       inherit;
+}
+
+element-text {
+    enabled:          false;
+}

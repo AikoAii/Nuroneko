@@ -1,0 +1,16 @@
+#!/bin/sh
+# Nuroneko Wayland session wrapper for non-systemd systems.
+# Uses an existing reachable session bus, or starts one via dbus-run-session.
+
+if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-send >/dev/null 2>&1; then
+    if dbus-send --session --dest=org.freedesktop.DBus --type=method_call \
+        /org/freedesktop/DBus org.freedesktop.DBus.GetId >/dev/null 2>&1; then
+        exec start-hyprland "$@"
+    fi
+fi
+
+if command -v dbus-run-session >/dev/null 2>&1; then
+    exec dbus-run-session start-hyprland "$@"
+fi
+
+exec start-hyprland "$@"

@@ -1,0 +1,10 @@
+# Nuroneko V2 — Common AUR Packages (Arch & Artix compatible)
+# One package per line. Lines starting with # are comments or optional packages.
+
+wlogout
+pwvucontrol
+
+hyprshade
+ripdrag
+pokemon-colorscripts-git
+zen-browser-bin

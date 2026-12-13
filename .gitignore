@@ -1,18 +1,5 @@
-# Environment
-.env
-.env.*
-
-# Logs
-*.log
-
-# Temporary
-tmp/
-.cache/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Editors
-.vscode/
-.idea/
+config/tmux/plugins/
+*.tar.gz
+tree.md
+Nuronekov1.1.1
+packages/nuroneko-desktop/target/

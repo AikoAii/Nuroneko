@@ -1,0 +1,600 @@
+#!/usr/bin/env bash
+#
+# power-profile - CPU power profile manager.
+#
+# Usage:
+#   power-profile [status]
+#   power-profile toggle
+#   power-profile set {power-saver|balanced|performance}
+#
+# Environment:
+#   NURONEKO_COMMON         Shared helper library path
+#   NURONEKO_POWER_BACKEND  auto | ppd | epp | governor
+
+set -uo pipefail
+shopt -s nullglob
+
+# Configuration
+NURONEKO_COMMON="${NURONEKO_COMMON:-$HOME/.local/lib/nuroneko/common.sh}"
+[[ -r "$NURONEKO_COMMON" ]] || {
+    printf 'power-profile: missing %s\n' "$NURONEKO_COMMON" >&2
+    exit 127
+}
+# shellcheck source=/dev/null
+source "$NURONEKO_COMMON"
+
+readonly POWER_BACKEND="${NURONEKO_POWER_BACKEND:-auto}"
+readonly TIERS=(power-saver balanced performance)
+
+POLICIES=()
+DETECTED_BACKEND=""
+PPD_CACHED_TIER=""
+
+# Sysfs helpers
+read_file() {
+    REPLY=""
+    [[ -r "$1" ]] || return 1
+    IFS= read -r REPLY < "$1" || [[ -n "$REPLY" ]]
+}
+
+has_token() {
+    local target="$1" list="$2" token
+    for token in $list; do
+        [[ "$token" == "$target" ]] && return 0
+    done
+    return 1
+}
+
+pick_first_token() {
+    local available="$1" candidate
+    shift
+
+    for candidate in "$@"; do
+        if has_token "$candidate" "$available"; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+load_policies() {
+    local path
+    POLICIES=()
+
+    local candidates=(/sys/devices/system/cpu/cpufreq/policy[0-9]*)
+    (( ${#candidates[@]} > 0 )) ||
+        candidates=(/sys/devices/system/cpu/cpu[0-9]*/cpufreq)
+
+    for path in "${candidates[@]}"; do
+        [[ -d "$path" ]] && POLICIES+=("$path")
+    done
+}
+
+all_policies_support() {
+    local file="$1" path
+    (( ${#POLICIES[@]} > 0 )) || return 1
+
+    for path in "${POLICIES[@]}"; do
+        [[ -r "$path/$file" ]] || return 1
+    done
+}
+
+all_policies_writable() {
+    local file="$1" path
+    (( ${#POLICIES[@]} > 0 )) || return 1
+
+    for path in "${POLICIES[@]}"; do
+        [[ -w "$path/$file" ]] || return 1
+    done
+}
+
+# Backend detection
+has_ppd() {
+    command -v powerprofilesctl >/dev/null 2>&1 || return 1
+    PPD_CACHED_TIER=$(run_timed 2 powerprofilesctl get) || return 1
+
+    case "$PPD_CACHED_TIER" in
+        power-saver|balanced|performance) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+has_epp() {
+    all_policies_support energy_performance_preference &&
+        all_policies_support energy_performance_available_preferences
+}
+
+has_governor() {
+    all_policies_support scaling_governor &&
+        all_policies_support scaling_available_governors
+}
+
+detect_backend() {
+    DETECTED_BACKEND=""
+    PPD_CACHED_TIER=""
+
+    case "$POWER_BACKEND" in
+        ppd)
+            has_ppd && DETECTED_BACKEND="ppd"
+            ;;
+        epp)
+            has_epp && DETECTED_BACKEND="epp"
+            ;;
+        governor)
+            has_governor && DETECTED_BACKEND="governor"
+            ;;
+        auto)
+            if has_epp && all_policies_writable energy_performance_preference; then
+                DETECTED_BACKEND="epp"
+            elif has_governor && all_policies_writable scaling_governor; then
+                DETECTED_BACKEND="governor"
+            elif has_ppd; then
+                DETECTED_BACKEND="ppd"
+            elif has_epp; then
+                DETECTED_BACKEND="epp"
+            elif has_governor; then
+                DETECTED_BACKEND="governor"
+            fi
+            ;;
+        *)
+            printf 'Invalid power backend: %s\n' "$POWER_BACKEND" >&2
+            return 2
+            ;;
+    esac
+
+    [[ -n "$DETECTED_BACKEND" ]]
+}
+
+format_frequency() {
+    local khz="$1"
+    printf '%d.%02d GHz' "$((khz / 1000000))" "$(((khz % 1000000) / 10000))"
+}
+
+get_frequency() {
+    (( ${#POLICIES[@]} > 0 )) || return 1
+
+    local path current=0 maximum=0 value
+
+    for path in "${POLICIES[@]}"; do
+        if read_file "$path/scaling_cur_freq" &&
+            [[ "$REPLY" =~ ^[0-9]+$ ]]; then
+            value=$((10#$REPLY))
+            (( value > current )) && current=$value
+        fi
+
+        value=0
+        if read_file "$path/scaling_max_freq" &&
+            [[ "$REPLY" =~ ^[0-9]+$ ]]; then
+            value=$((10#$REPLY))
+        fi
+
+        if (( value == 0 )) &&
+            read_file "$path/cpuinfo_max_freq" &&
+            [[ "$REPLY" =~ ^[0-9]+$ ]]; then
+            value=$((10#$REPLY))
+        fi
+
+        (( value > maximum )) && maximum=$value
+    done
+
+    (( current > 0 )) || return 1
+
+    if (( maximum > 0 )); then
+        printf '%s / %s\n' \
+            "$(format_frequency "$current")" \
+            "$(format_frequency "$maximum")"
+    else
+        format_frequency "$current"
+    fi
+}
+
+get_driver() {
+    local path
+
+    for path in "${POLICIES[@]}"; do
+        if read_file "$path/scaling_driver" && [[ -n "$REPLY" ]]; then
+            printf '%s\n' "$REPLY"
+            return 0
+        fi
+    done
+
+    printf 'unknown\n'
+}
+
+# Power Profiles Daemon
+ppd_get_tier() {
+    local tier="$PPD_CACHED_TIER"
+
+    [[ -n "$tier" ]] ||
+        tier=$(run_timed 2 powerprofilesctl get) || return 1
+
+    case "$tier" in
+        power-saver|balanced|performance) printf '%s\n' "$tier" ;;
+        *) return 1 ;;
+    esac
+}
+
+ppd_list_tiers() {
+    local raw tier result=()
+
+    raw=$(run_timed 2 powerprofilesctl list) || return 1
+
+    for tier in "${TIERS[@]}"; do
+        if grep -Eq "^[*[:space:]]*${tier}:" <<< "$raw"; then
+            result+=("$tier")
+        fi
+    done
+
+    (( ${#result[@]} > 0 )) || return 1
+    printf '%s\n' "${result[@]}"
+}
+
+ppd_set_tier() {
+    run_timed 3 powerprofilesctl set "$1" >/dev/null
+}
+
+# Energy Performance Preference
+epp_resolve() {
+    local tier="$1" available="$2"
+
+    case "$tier" in
+        power-saver)
+            pick_first_token "$available" power balance_power
+            ;;
+        balanced)
+            pick_first_token "$available" balance_performance balance_power default
+            ;;
+        performance)
+            pick_first_token "$available" performance balance_performance
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+epp_get_tier() {
+    local path value available
+
+    for path in "${POLICIES[@]}"; do
+        read_file "$path/energy_performance_preference" || return 1
+        value="$REPLY"
+
+        case "$value" in
+            power) value="power-saver" ;;
+            performance) value="performance" ;;
+            balance_power|balance_performance|default) value="balanced" ;;
+            *) value="unknown" ;;
+        esac
+
+        if [[ -z "${result:-}" ]]; then
+            result="$value"
+        elif [[ "$result" != "$value" ]]; then
+            printf 'mixed\n'
+            return 0
+        fi
+    done
+
+    printf '%s\n' "${result:-unknown}"
+}
+
+epp_list_tiers() {
+    local path tier available result=()
+    (( ${#POLICIES[@]} > 0 )) || return 1
+
+    for tier in "${TIERS[@]}"; do
+        local supported=true
+
+        for path in "${POLICIES[@]}"; do
+            read_file "$path/energy_performance_available_preferences" || {
+                supported=false
+                break
+            }
+
+            available="$REPLY"
+            epp_resolve "$tier" "$available" >/dev/null || {
+                supported=false
+                break
+            }
+        done
+
+        [[ "$supported" == true ]] && result+=("$tier")
+    done
+
+    (( ${#result[@]} > 0 )) || return 1
+    printf '%s\n' "${result[@]}"
+}
+
+epp_set_tier() {
+    local target="$1" path available raw
+    local values=() previous=()
+
+    for path in "${POLICIES[@]}"; do
+        read_file "$path/energy_performance_available_preferences" || return 1
+        available="$REPLY"
+
+        raw=$(epp_resolve "$target" "$available") || return 1
+        [[ -w "$path/energy_performance_preference" ]] || return 2
+
+        read_file "$path/energy_performance_preference" || return 1
+        previous+=("$REPLY")
+        values+=("$raw")
+    done
+
+    local i
+    for i in "${!POLICIES[@]}"; do
+        if ! printf '%s' "${values[$i]}" > "${POLICIES[$i]}/energy_performance_preference" 2>/dev/null; then
+            local j
+            for ((j = i - 1; j >= 0; j--)); do
+                printf '%s' "${previous[$j]}" > "${POLICIES[$j]}/energy_performance_preference" 2>/dev/null || true
+            done
+            return 1
+        fi
+    done
+}
+
+# CPUFreq Governor
+gov_resolve() {
+    local tier="$1" available="$2"
+
+    case "$tier" in
+        power-saver)
+            pick_first_token "$available" powersave
+            ;;
+        balanced)
+            pick_first_token "$available" schedutil ondemand conservative
+            ;;
+        performance)
+            pick_first_token "$available" performance
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+gov_get_tier() {
+    local path value result=""
+
+    for path in "${POLICIES[@]}"; do
+        read_file "$path/scaling_governor" || return 1
+        value="$REPLY"
+
+        case "$value" in
+            powersave) value="power-saver" ;;
+            performance) value="performance" ;;
+            schedutil|ondemand|conservative) value="balanced" ;;
+            *) value="unknown" ;;
+        esac
+
+        if [[ -z "$result" ]]; then
+            result="$value"
+        elif [[ "$result" != "$value" ]]; then
+            printf 'mixed\n'
+            return 0
+        fi
+    done
+
+    printf '%s\n' "${result:-unknown}"
+}
+
+gov_list_tiers() {
+    local path tier available result=()
+    (( ${#POLICIES[@]} > 0 )) || return 1
+
+    for tier in "${TIERS[@]}"; do
+        local supported=true
+
+        for path in "${POLICIES[@]}"; do
+            read_file "$path/scaling_available_governors" || {
+                supported=false
+                break
+            }
+
+            available="$REPLY"
+            gov_resolve "$tier" "$available" >/dev/null || {
+                supported=false
+                break
+            }
+        done
+
+        [[ "$supported" == true ]] && result+=("$tier")
+    done
+
+    (( ${#result[@]} > 0 )) || return 1
+    printf '%s\n' "${result[@]}"
+}
+
+gov_set_tier() {
+    local target="$1" path available raw
+    local values=() previous=()
+
+    for path in "${POLICIES[@]}"; do
+        read_file "$path/scaling_available_governors" || return 1
+        available="$REPLY"
+
+        raw=$(gov_resolve "$target" "$available") || return 1
+        [[ -w "$path/scaling_governor" ]] || return 2
+
+        read_file "$path/scaling_governor" || return 1
+        previous+=("$REPLY")
+        values+=("$raw")
+    done
+
+    local i
+    for i in "${!POLICIES[@]}"; do
+        if ! printf '%s' "${values[$i]}" > "${POLICIES[$i]}/scaling_governor" 2>/dev/null; then
+            local j
+            for ((j = i - 1; j >= 0; j--)); do
+                printf '%s' "${previous[$j]}" > "${POLICIES[$j]}/scaling_governor" 2>/dev/null || true
+            done
+            return 1
+        fi
+    done
+}
+
+# Profile operations
+get_next_tier() {
+    local current="$1"
+    shift
+
+    local tiers=("$@") i count=$#
+    (( count > 0 )) || return 1
+
+    for ((i = 0; i < count; i++)); do
+        if [[ "${tiers[$i]}" == "$current" ]]; then
+            printf '%s\n' "${tiers[$(( (i + 1) % count ))]}"
+            return 0
+        fi
+    done
+
+    printf '%s\n' "${tiers[0]}"
+}
+
+commit_tier() {
+    local backend="$1" target="$2" rc=0
+
+    case "$backend" in
+        ppd) ppd_set_tier "$target" ;;
+        epp) epp_set_tier "$target" ;;
+        governor) gov_set_tier "$target" ;;
+        *) return 1 ;;
+    esac || rc=$?
+
+    if (( rc == 2 )); then
+        notify "Power Profile" "Permission denied writing CPUFreq settings."
+        return 1
+    elif (( rc != 0 )); then
+        notify "Power Profile" "Failed to set profile: $target"
+        return 1
+    fi
+
+    notify_waybar "$SIG_POWER"
+}
+
+cmd_set() {
+    local target="${1:-}"
+
+    case "$target" in
+        power-saver|balanced|performance) ;;
+        *)
+            printf 'Usage: power-profile set {power-saver|balanced|performance}\n' >&2
+            return 2
+            ;;
+    esac
+
+    detect_backend || {
+        notify "Power Profile" "No supported backend found."
+        return 1
+    }
+
+    local tiers=()
+    case "$DETECTED_BACKEND" in
+        ppd) mapfile -t tiers < <(ppd_list_tiers) ;;
+        epp) mapfile -t tiers < <(epp_list_tiers) ;;
+        governor) mapfile -t tiers < <(gov_list_tiers) ;;
+    esac
+
+    local tier found=false
+    for tier in "${tiers[@]}"; do
+        [[ "$tier" == "$target" ]] && found=true
+    done
+
+    [[ "$found" == true ]] || {
+        notify "Power Profile" "Profile '$target' is not supported."
+        return 1
+    }
+
+    commit_tier "$DETECTED_BACKEND" "$target"
+}
+
+cmd_toggle() {
+    detect_backend || {
+        notify "Power Profile" "No supported backend found."
+        return 1
+    }
+
+    local current="" next="" tiers=()
+
+    case "$DETECTED_BACKEND" in
+        ppd)
+            current=$(ppd_get_tier) || return 1
+            mapfile -t tiers < <(ppd_list_tiers)
+            ;;
+        epp)
+            current=$(epp_get_tier) || return 1
+            mapfile -t tiers < <(epp_list_tiers)
+            ;;
+        governor)
+            current=$(gov_get_tier) || return 1
+            mapfile -t tiers < <(gov_list_tiers)
+            ;;
+    esac
+
+    next=$(get_next_tier "$current" "${tiers[@]}") || {
+        notify "Power Profile" "No switchable profiles available."
+        return 1
+    }
+
+    commit_tier "$DETECTED_BACKEND" "$next"
+}
+
+cmd_status() {
+    detect_backend || {
+        emit "󰾅 N/A" "unknown" "Power Profile: unsupported"
+        return 0
+    }
+
+    local tier="" frequency="" driver
+    case "$DETECTED_BACKEND" in
+        ppd) tier=$(ppd_get_tier) || tier="unknown" ;;
+        epp) tier=$(epp_get_tier) || tier="unknown" ;;
+        governor) tier=$(gov_get_tier) || tier="unknown" ;;
+    esac
+
+    driver=$(get_driver)
+    local detail=$'\n'"Backend: ${DETECTED_BACKEND} (${driver})"
+
+    if frequency=$(get_frequency); then
+        detail+=$'\n'"Frequency: ${frequency}"
+    fi
+
+    case "$tier" in
+        performance)
+            emit "󰓅" "performance" "Power Profile: performance${detail}"
+            ;;
+        power-saver)
+            emit "󰾆" "power-saver" "Power Profile: power-saver${detail}"
+            ;;
+        balanced)
+            emit "󰾅" "balanced" "Power Profile: balanced${detail}"
+            ;;
+        mixed)
+            emit "󰾅 ?" "unknown" "Power Profile: mixed policy states${detail}"
+            ;;
+        *)
+            emit "󰾅 ?" "unknown" "Power Profile: unknown${detail}"
+            ;;
+    esac
+}
+
+# Command dispatch
+load_policies
+
+case "${1:-status}" in
+    status)
+        cmd_status
+        ;;
+    toggle)
+        cmd_toggle
+        ;;
+    set)
+        shift
+        cmd_set "${1:-}"
+        ;;
+    *)
+        printf 'Usage: power-profile [status|toggle|set <power-saver|balanced|performance>]\n' >&2
+        exit 2
+        ;;
+esac

@@ -1,0 +1,34 @@
+# Nuroneko Desktop Scripts Configuration
+
+# Notification daemon: auto | mako | swaync | none
+NURONEKO_NOTIFY_BACKEND="auto"
+NURONEKO_DND_TIMEOUT=2
+
+# Audio & Brightness (sys-level)
+NURONEKO_AUDIO_BACKEND="auto"   # auto | pipewire | pulseaudio
+NURONEKO_VOL_STEP=5
+NURONEKO_BRI_STEP=5
+# BACKLIGHT_DEVICE="amdgpu_bl0"
+
+# Power Profile (power-profile)
+NURONEKO_POWER_BACKEND="auto"   # auto | epp | governor | ppd
+
+# Network (net-ctl)
+NET_USB_LABEL="Nuroneko"
+NET_POPUP_WIDTH=600
+NET_POPUP_HEIGHT=520
+NET_POPUP_MARGIN_RIGHT=14
+NET_POPUP_MARGIN_TOP=46
+
+# Updates (bar-info)
+NURONEKO_UPDATES_TTL=1800
+NURONEKO_UPDATES_COOLDOWN=300
+
+# Screenshot & OCR (screenshot)
+TESSERACT_LANG="ind+eng"
+# NURONEKO_SCREENSHOT_DIR="$HOME/Pictures/Screenshots"
+
+# Wallpaper (wallpaper)
+# NURONEKO_WALL_DIR="$HOME/.local/share/wallpapers"
+NURONEKO_WALL_DURATION="0.65"
+NURONEKO_WALL_FPS=60

@@ -1,100 +1,77 @@
 #!/usr/bin/env bash
-# scripts/install/backup.sh — Safe backup of existing configurations
+# Backup existing user configurations and provide rollback on failure.
 
 backup_configs() {
-  info "Checking for existing configurations to back up..."
+  step "Backing up existing configurations"
 
   local backup_base="${XDG_DATA_HOME:-$HOME/.local/share}/nuroneko/backups"
-  local timestamp
-  timestamp=$(date +%Y-%m-%d_%H-%M-%S)
-  local backup_dir="$backup_base/$timestamp"
+  local stamp
+  stamp=$(date +%Y-%m-%d_%H-%M-%S)
+  local backup_dir="$backup_base/$stamp"
 
-  local has_backup=false
-  local backup_count=0
-  local targets_to_check=()
+  local -a targets=()
+  local src name
+  local config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 
-  # Auto-discover targets
-  if [[ -d "${DOTFILES_DIR}/configs/.config" ]]; then
-    for src in "${DOTFILES_DIR}/configs/.config"/*; do
+  if [[ -d "$ROOT_DIR/config" ]]; then
+    for src in "$ROOT_DIR/config"/*; do
       [[ -e "$src" ]] || continue
-      local name
       name=$(basename "$src")
-      targets_to_check+=("${XDG_CONFIG_HOME:-$HOME/.config}/$name")
+      targets+=("$config_home/$name")
     done
   fi
 
-  if [[ -d "${DOTFILES_DIR}/configs/.local" ]]; then
-    for src in "${DOTFILES_DIR}/configs/.local"/*; do
+  if [[ -d "$ROOT_DIR/local/bin" ]]; then
+    for src in "$ROOT_DIR/local/bin"/*; do
       [[ -e "$src" ]] || continue
-      local name
       name=$(basename "$src")
-      targets_to_check+=("$HOME/.local/$name")
+      targets+=("$HOME/.local/bin/$name")
     done
   fi
 
-  if [[ -d "${DOTFILES_DIR}/configs/home" ]]; then
-    for src in "${DOTFILES_DIR}/configs/home"/*; do
-      [[ -e "$src" ]] || continue
-      local name
-      name=$(basename "$src")
-      targets_to_check+=("$HOME/$name")
-    done
-  fi
+  [[ -d "$ROOT_DIR/local/lib/nuroneko" ]] && targets+=("$HOME/.local/lib/nuroneko")
 
-  for target in "${targets_to_check[@]}"; do
-    if [[ -e "$target" || -L "$target" ]]; then
-      local target_name
-      target_name=$(basename "$target")
-
-      if [[ "${DRY_RUN:-false}" == "true" ]]; then
-        printf "%b[DRY-RUN]%b  would backup: %s -> %s/\n" "$CYAN" "$NC" "$target" "$backup_dir"
-        ((backup_count++)) || true
-        has_backup=true
-        continue
-      fi
-
-      if [[ "$has_backup" == false ]]; then
-        ensure_dir "$backup_dir"
-        has_backup=true
-      fi
-
-      info "Backing up: $target_name"
-      if mv "$target" "$backup_dir/"; then
-        ((backup_count++)) || true
-        ((BACKED_UP_ITEMS++)) || true
-        ok "Backed up: $target_name"
-      else
-        error "Failed to backup: $target_name"
-      fi
+  local count=0 target
+  for target in "${targets[@]}"; do
+    [[ -e "$target" || -L "$target" ]] || continue
+    if [[ "${DRY_RUN:-false}" == "true" ]]; then
+      printf '[DRY-RUN] mv %s -> %s/\n' "$target" "$backup_dir"
+      ((count++)) || true
+      continue
+    fi
+    ensure_dir "$backup_dir"
+    if mv -- "$target" "$backup_dir/"; then
+      ((count++)) || true
+      ((BACKED_UP_ITEMS++)) || true
+      printf '%s\n' "$target" >> "$backup_dir/RESTORE_PATHS.txt"
+    else
+      error "Failed to backup $target"
+      return 1
     fi
   done
 
-  if [[ "${DRY_RUN:-false}" == "true" ]]; then
-    if [[ "$has_backup" == true ]]; then
-      ok "[DRY-RUN] Simulation: $backup_count item(s) would be backed up to $backup_dir"
-    else
-      info "[DRY-RUN] Simulation: No existing configuration files need backup"
-    fi
-    return 0
-  fi
-
-  if [[ "$has_backup" == true ]]; then
-    {
-      echo "# Nuroneko Backup Manifest"
-      echo "# Created: $(date)"
-      echo "# Restore with: cp -r $backup_dir/* ~/"
-      echo ""
-      for item in "$backup_dir"/*; do
-        [[ -e "$item" ]] && echo "$(basename "$item")"
-      done
-    } >"$backup_dir/MANIFEST.txt"
-
-    ok "Backup completed successfully"
-    info "Backup location: $backup_dir"
-    info "Items backed up: $backup_count"
+  if (( count > 0 )) && [[ "${DRY_RUN:-false}" != "true" ]]; then
     export BACKUP_LOCATION="$backup_dir"
+    ok "Backed up $count item(s) to $backup_dir"
   else
-    info "No existing configurations required backup"
     export BACKUP_LOCATION=""
+    info "No existing targets required backup ($count simulated)"
   fi
+}
+
+rollback_backup() {
+  local backup_dir="${BACKUP_LOCATION:-}"
+  [[ -n "$backup_dir" && -d "$backup_dir" && -r "$backup_dir/RESTORE_PATHS.txt" ]] || return 0
+  [[ "${DRY_RUN:-false}" == "true" ]] && return 0
+
+  warn "Rolling back from backup: $backup_dir"
+  local orig base
+  while IFS= read -r orig; do
+    [[ -n "$orig" ]] || continue
+    base=$(basename "$orig")
+    if [[ -e "$backup_dir/$base" || -L "$backup_dir/$base" ]]; then
+      rm -rf -- "$orig"
+      mv -- "$backup_dir/$base" "$orig" || warn "Failed to restore $orig"
+    fi
+  done < "$backup_dir/RESTORE_PATHS.txt"
 }

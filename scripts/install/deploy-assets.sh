@@ -1,78 +1,58 @@
 #!/usr/bin/env bash
-# scripts/install/deploy-assets.sh — Deploy icons and wallpapers
+# Deploy cursor themes and wallpapers into XDG_DATA_HOME.
 
 deploy_assets() {
-  local deploy_mode="${DEPLOY_MODE:-copy}"
+  step "Deploying assets"
 
-  info "Deploying assets (mode: $deploy_mode)..."
+  local data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+  local icons_dest="$data_home/icons"
+  local walls_dest="$data_home/wallpapers"
+  ensure_dir "$icons_dest"
+  ensure_dir "$walls_dest"
 
-  # --- Deploy icons ---
-  if [[ -d "${DOTFILES_DIR}/assets/icons" ]]; then
-    info "Deploying icons..."
-    local icons_dest="${XDG_DATA_HOME:-$HOME/.local/share}/icons"
-    ensure_dir "$icons_dest"
-
-    for src in "${DOTFILES_DIR}/assets/icons"/*; do
+  local src name dst
+  if [[ -d "$ROOT_DIR/assets/cursors" ]]; then
+    for src in "$ROOT_DIR/assets/cursors"/*; do
       [[ -e "$src" ]] || continue
-      local name
       name=$(basename "$src")
-      local dst="$icons_dest/$name"
-
-      if [[ "$deploy_mode" == "symlink" ]]; then
-        if safe_symlink "$src" "$dst"; then
-          info "Symlinked icon: $name"
-          ((DEPLOYED_ASSETS++)) || true
-        fi
+      dst="$icons_dest/$name"
+      if [[ "${DEPLOY_MODE:-copy}" == "symlink" ]]; then
+        safe_symlink "$src" "$dst" && ((DEPLOYED_ASSETS++)) || true
+      elif [[ -e "$dst" || -L "$dst" ]]; then
+        warn "Cursor theme exists, skipping: $name"
       else
-        if [[ -e "$dst" || -L "$dst" ]]; then
-          warn "Icon exists, skipping: $name"
-        else
-          if [[ "${DRY_RUN:-false}" == "true" ]]; then
-            printf "%b[DRY-RUN]%b  would copy icon: %s -> %s\n" "$CYAN" "$NC" "$src" "$dst"
-          else
-            cp -r "$src" "$dst" || error "Failed to copy icon: $name"
-            info "Copied icon: $name"
-          fi
-          ((DEPLOYED_ASSETS++)) || true
-        fi
+        dry_cmd cp -r -- "$src" "$dst" && ((DEPLOYED_ASSETS++)) || true
       fi
     done
-    ok "Icons processed"
   fi
 
-  # --- Deploy wallpapers ---
-  if [[ -d "${DOTFILES_DIR}/assets/wallpapers" ]]; then
-    info "Deploying wallpapers..."
-    local wallpapers_dest="${XDG_DATA_HOME:-$HOME/.local/share}/wallpapers"
-    ensure_dir "$wallpapers_dest"
-
-    for src in "${DOTFILES_DIR}/assets/wallpapers"/*; do
+  if [[ -d "$ROOT_DIR/assets/wallpapers" ]]; then
+    for src in "$ROOT_DIR/assets/wallpapers"/*; do
       [[ -e "$src" ]] || continue
-      local name
       name=$(basename "$src")
-      local dst="$wallpapers_dest/$name"
-
-      if [[ "$deploy_mode" == "symlink" ]]; then
-        if safe_symlink "$src" "$dst"; then
-          info "Symlinked wallpaper: $name"
-          ((DEPLOYED_ASSETS++)) || true
-        fi
+      dst="$walls_dest/$name"
+      if [[ "${DEPLOY_MODE:-copy}" == "symlink" ]]; then
+        safe_symlink "$src" "$dst" && ((DEPLOYED_ASSETS++)) || true
+      elif [[ -e "$dst" || -L "$dst" ]]; then
+        warn "Wallpaper exists, skipping: $name"
       else
-        if [[ -e "$dst" || -L "$dst" ]]; then
-          warn "Wallpaper exists, skipping: $name"
-        else
-          if [[ "${DRY_RUN:-false}" == "true" ]]; then
-            printf "%b[DRY-RUN]%b  would copy wallpaper: %s -> %s\n" "$CYAN" "$NC" "$src" "$dst"
-          else
-            cp "$src" "$dst" || error "Failed to copy wallpaper: $name"
-            info "Copied wallpaper: $name"
-          fi
-          ((DEPLOYED_ASSETS++)) || true
-        fi
+        dry_cmd cp -- "$src" "$dst" && ((DEPLOYED_ASSETS++)) || true
       fi
     done
-    ok "Wallpapers processed"
+
+    local default_wall="$walls_dest/7.png"
+    local current_link="$walls_dest/current"
+    if [[ ! -e "$current_link" && ! -L "$current_link" ]]; then
+      if [[ "${DRY_RUN:-false}" == "true" ]]; then
+        printf '[DRY-RUN] ln -sfn %s %s\n' "$default_wall" "$current_link"
+      elif [[ -f "$default_wall" ]]; then
+        ln -sfn -- "$default_wall" "$current_link"
+        ok "Default wallpaper set: 7.png"
+      fi
+    else
+      info "Existing wallpaper selection preserved: $current_link"
+    fi
   fi
 
-  ok "Asset deployment complete"
+  ok "Deployed $DEPLOYED_ASSETS asset(s)"
 }

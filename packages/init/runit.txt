@@ -1,0 +1,6 @@
+# Nuroneko V2 — Artix Linux (runit) Service Packages
+dbus-runit
+elogind-runit
+networkmanager-runit
+bluez-runit
+sddm-runit

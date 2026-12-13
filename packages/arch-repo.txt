@@ -1,0 +1,2 @@
+# Nuroneko V2 — Arch Linux Specific Official Packages
+# Currently all shared official packages are in common-repo.txt.

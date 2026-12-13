@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Lock session before suspending (works on both systemd-logind and elogind).
+if command -v hyprlock >/dev/null 2>&1; then
+  pgrep -x hyprlock >/dev/null 2>&1 || hyprlock &
+  sleep 0.4
+elif command -v loginctl >/dev/null 2>&1; then
+  loginctl lock-session >/dev/null 2>&1 || true
+  sleep 0.4
+fi
+
+if command -v loginctl >/dev/null 2>&1; then
+  exec loginctl suspend
+fi
+
+printf 'safe-suspend: loginctl not found\n' >&2
+exit 1

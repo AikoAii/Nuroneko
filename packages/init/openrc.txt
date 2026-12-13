@@ -1,0 +1,6 @@
+# Nuroneko V2 — Artix Linux (OpenRC) Service Packages
+dbus-openrc
+elogind-openrc
+networkmanager-openrc
+bluez-openrc
+sddm-openrc

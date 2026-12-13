@@ -1,0 +1,271 @@
+"$schema" = "https://starship.rs/config-schema.json"
+
+# ------------------------------------------------------------------------------
+# 1. GLOBAL SETTINGS
+# ------------------------------------------------------------------------------
+add_newline = true
+scan_timeout = 40
+command_timeout = 300
+follow_symlinks = true
+palette = "catppuccin_mocha"
+
+# ------------------------------------------------------------------------------
+# 2. PROMPT LAYOUT
+# ------------------------------------------------------------------------------
+format = """\
+[╭─](bold lavender)\
+$os\
+$username\
+$hostname\
+$directory\
+$git_branch\
+$git_status\
+$git_state\
+${custom.git_user}\
+$fill\
+$c\
+$cpp\
+$cmake\
+$rust\
+$golang\
+$zig\
+$python\
+$conda\
+$nodejs\
+$bun\
+$java\
+$lua\
+$php\
+$package\
+$docker_context\
+$nix_shell\
+$direnv\
+$jobs\
+$status\
+$cmd_duration\
+$time
+[╰─](bold lavender) $character"""
+
+# ------------------------------------------------------------------------------
+# 3. LAYOUT HELPERS & CHARACTER
+# ------------------------------------------------------------------------------
+[fill]
+symbol = " "
+
+[character]
+success_symbol = "[󰍟](bold green)"
+error_symbol = "[󰍟](bold red)"
+vimcmd_symbol = "[󰍟](bold lavender)"
+vimcmd_replace_one_symbol = "[󰍟](bold peach)"
+vimcmd_replace_symbol = "[󰍟](bold red)"
+vimcmd_visual_symbol = "[󰍟](bold yellow)"
+
+# ------------------------------------------------------------------------------
+# 4. LEFT SIDE — ORIGINAL COLORFUL PILLS (OS + USERNAME CAPSULE)
+# ------------------------------------------------------------------------------
+[os]
+disabled = false
+format = "[](fg:pink)[$symbol](bold bg:pink fg:base)"
+
+[os.symbols]
+Artix = " "
+Arch = " "
+Linux = " "
+
+[username]
+disabled = false
+show_always = true
+format = "[$user](bold bg:pink fg:base)[](fg:pink) "
+
+[hostname]
+disabled = false
+ssh_only = true
+ssh_symbol = "󰣀 "
+format = "[](fg:sky)[$ssh_symbol$hostname](bg:sky fg:base)[](fg:sky) "
+
+[directory]
+disabled = false
+truncation_length = 3
+truncate_to_repo = true
+home_symbol = "~"
+read_only = " "
+format = "[](fg:surface0)[ $path](bg:surface0 fg:text)[$read_only](bg:surface0 fg:red)[](fg:surface0) "
+
+[directory.substitutions]
+"Documents" = "󰈙 Docs"
+"Downloads" = " Downloads"
+".config" = " config"
+
+[git_branch]
+disabled = false
+truncation_length = 24
+truncation_symbol = "…"
+format = "[](fg:mauve)[ $branch](bg:mauve fg:base)[](fg:mauve) "
+
+[git_status]
+disabled = false
+format = "([](fg:red)[$all_status$ahead_behind](bg:red fg:base)[](fg:red) )"
+conflicted = "="
+ahead = "⇡${count}"
+behind = "⇣${count}"
+diverged = "⇕⇡${ahead_count}⇣${behind_count}"
+stashed = "≡${count}"
+untracked = "?"
+modified = "!"
+staged = "+"
+renamed = "»"
+deleted = "✘"
+
+[git_state]
+disabled = false
+rebase = "REBASING"
+merge = "MERGING"
+revert = "REVERTING"
+cherry_pick = "CHERRY-PICKING"
+bisect = "BISECTING"
+format = "[](fg:peach)[󰊢 $state($progress_current/$progress_total)](bg:peach fg:base)[](fg:peach) "
+
+[custom.git_user]
+disabled = false
+shell = ["sh", "-c"]
+use_stdin = false
+when = "git rev-parse --is-inside-work-tree >/dev/null 2>&1"
+command = "git config user.name"
+format = "[](fg:rosewater)[ $output](bg:rosewater fg:base)[](fg:rosewater) "
+
+# ------------------------------------------------------------------------------
+# 5. RIGHT SIDE — ALL 17 DEVELOPMENT TOOLCHAINS (SOLID PASTEL PILLS)
+# ------------------------------------------------------------------------------
+[c]
+disabled = false
+detect_extensions = ["c"]
+format = "[](fg:sky)[ $version](bg:sky fg:base)[](fg:sky) "
+
+[cpp]
+disabled = false
+detect_extensions = ["cpp", "hpp", "cc", "cxx", "c++", "hh", "hxx", "h++", "tcc"]
+format = "[](fg:sapphire)[ $version](bg:sapphire fg:base)[](fg:sapphire) "
+
+[cmake]
+disabled = false
+format = "[](fg:blue)[ $version](bg:blue fg:base)[](fg:blue) "
+
+[rust]
+disabled = false
+format = "[](fg:peach)[ $version](bg:peach fg:base)[](fg:peach) "
+
+[golang]
+disabled = false
+format = "[](fg:sky)[ $version](bg:sky fg:base)[](fg:sky) "
+
+[zig]
+disabled = false
+format = "[](fg:yellow)[ $version](bg:yellow fg:base)[](fg:yellow) "
+
+[python]
+disabled = false
+format = "[](fg:yellow)[ ${pyenv_prefix}${version}( \\($virtualenv\\))](bg:yellow fg:base)[](fg:yellow) "
+
+[conda]
+disabled = false
+ignore_base = true
+format = "[](fg:green)[ $environment](bg:green fg:base)[](fg:green) "
+
+[nodejs]
+disabled = false
+format = "[](fg:green)[ $version](bg:green fg:base)[](fg:green) "
+
+[bun]
+disabled = false
+format = "[](fg:rosewater)[ $version](bg:rosewater fg:base)[](fg:rosewater) "
+
+[java]
+disabled = false
+format = "[](fg:maroon)[ $version](bg:maroon fg:base)[](fg:maroon) "
+
+[lua]
+disabled = false
+format = "[](fg:blue)[ $version](bg:blue fg:base)[](fg:blue) "
+
+[php]
+disabled = false
+format = "[](fg:mauve)[ $version](bg:mauve fg:base)[](fg:mauve) "
+
+[package]
+disabled = false
+format = "[](fg:pink)[󰏗 $version](bg:pink fg:base)[](fg:pink) "
+
+[docker_context]
+disabled = false
+format = "[](fg:teal)[ $context](bg:teal fg:base)[](fg:teal) "
+
+[nix_shell]
+disabled = false
+format = "[](fg:sapphire)[ $state( \\($name\\))](bg:sapphire fg:base)[](fg:sapphire) "
+
+[direnv]
+disabled = false
+symbol = "󱁿"
+format = "[](fg:teal)[$symbol $loaded/$allowed](bg:teal fg:base)[](fg:teal) "
+
+# ------------------------------------------------------------------------------
+# 6. DIAGNOSTICS & SESSION INFO
+# ------------------------------------------------------------------------------
+[jobs]
+disabled = false
+symbol = "✦"
+number_threshold = 1
+symbol_threshold = 1
+format = "[](fg:teal)[$symbol $number](bg:teal fg:base)[](fg:teal) "
+
+[status]
+disabled = false
+map_symbol = true
+symbol = "✘"
+not_executable_symbol = "󰂭"
+not_found_symbol = "󰍉"
+sigint_symbol = "󰜺"
+signal_symbol = "⚡"
+format = "[](fg:maroon)[$symbol $status](bg:maroon fg:base)[](fg:maroon) "
+
+[cmd_duration]
+disabled = false
+min_time = 500
+show_milliseconds = true
+format = "[](fg:peach)[ $duration](bg:peach fg:base)[](fg:peach) "
+
+[time]
+disabled = false
+time_format = "%H:%M"
+format = "[](fg:lavender)[󱑈 $time](bg:lavender fg:base)[](fg:lavender)"
+
+# ------------------------------------------------------------------------------
+# 7. COLOR PALETTE — CATPPUCCIN MOCHA
+# ------------------------------------------------------------------------------
+[palettes.catppuccin_mocha]
+rosewater = "#f5e0dc"
+flamingo = "#f2cdcd"
+pink = "#f5c2e7"
+mauve = "#cba6f7"
+red = "#f38ba8"
+maroon = "#eba0ac"
+peach = "#fab387"
+yellow = "#f9e2af"
+green = "#a6e3a1"
+teal = "#94e2d5"
+sky = "#89dceb"
+sapphire = "#74c7ec"
+blue = "#89b4fa"
+lavender = "#b4befe"
+text = "#cdd6f4"
+subtext1 = "#bac2de"
+subtext0 = "#a6adc8"
+overlay2 = "#9399b2"
+overlay1 = "#7f849c"
+overlay0 = "#6c7086"
+surface2 = "#585b70"
+surface1 = "#45475a"
+surface0 = "#313244"
+base = "#1e1e2e"
+mantle = "#181825"
+crust = "#11111b"

@@ -1,0 +1,48 @@
+# --- NAVIGASI CEPAT ---
+[[mgr.prepend_keymap]]
+on   = [ "g", "d" ]
+run  = "cd ~/Downloads"
+desc = "Go to Downloads"
+
+[[mgr.prepend_keymap]]
+on   = [ "g", "c" ]
+run  = "cd ~/.config"
+desc = "Go to ~/.config"
+
+[[mgr.prepend_keymap]]
+on   = [ "g", "p" ]
+run  = "cd ~/Pictures"
+desc = "Go to Pictures"
+
+# --- ARSIP (OUCH) ---
+[[mgr.prepend_keymap]]
+on   = [ "C" ]
+run  = 'shell --confirm "ouch compress \"$@\" archive.zip"'
+desc = "Compress selected files with Ouch"
+
+[[mgr.prepend_keymap]]
+on   = [ "X" ]
+run  = 'shell --confirm "ouch decompress \"$@\""'
+desc = "Decompress archive with Ouch"
+
+# --- TERMINAL, EDITOR & DRAG-AND-DROP ---
+[[mgr.prepend_keymap]]
+on   = [ "T" ]
+run  = 'shell --orphan "kitty"'
+desc = "Open new Kitty window in current directory"
+
+[[mgr.prepend_keymap]]
+on   = [ "e" ]
+run  = 'shell --block "$EDITOR \"$@\""'
+desc = "Open selected file in Neovim"
+
+[[mgr.prepend_keymap]]
+on   = [ "<C-n>" ]
+run  = 'shell --orphan "ripdrag -a -x \"$@\""'
+desc = "Drag and drop selected files with ripdrag"
+
+# --- CLIPBOARD WAYLAND ---
+[[mgr.prepend_keymap]]
+on   = [ "Y" ]
+run  = 'shell "wl-copy < \"$1\""'
+desc = "Copy file content to Wayland clipboard"

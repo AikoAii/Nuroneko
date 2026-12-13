@@ -1,92 +1,102 @@
 #!/usr/bin/env bash
-# scripts/install/install-packages.sh — Install official and AUR packages
+# Install official repository and AUR packages from Nuroneko V2 manifests.
+
+read_manifest() {
+  local file="$1" line
+  [[ -f "$file" ]] || return 0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%%#*}"
+    line="${line#"${line%%[![:space:]]*}"}"
+    line="${line%"${line##*[![:space:]]}"}"
+    [[ -n "$line" ]] && printf '%s\n' "$line"
+  done < "$file"
+}
+
+install_aur_with_makepkg() {
+  local pkg="$1" tmp_dir
+  [[ ${EUID:-$(id -u)} -ne 0 ]] || { warn "Refusing makepkg as root for $pkg"; return 1; }
+  tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/nuroneko-aur.XXXXXX") || return 1
+
+  if ! git clone --depth 1 "https://aur.archlinux.org/${pkg}.git" "$tmp_dir/$pkg" >/dev/null 2>&1; then
+    rm -rf -- "$tmp_dir"
+    return 1
+  fi
+
+  (cd "$tmp_dir/$pkg" && makepkg -si --needed --noconfirm)
+  local rc=$?
+  rm -rf -- "$tmp_dir"
+  return "$rc"
+}
 
 install_packages() {
-  info "Installing packages..."
+  step "Installing packages"
+  local priv
+  priv=$(init_priv_cmd) || return 1
 
-  local privilege_cmd=""
-  if [[ $EUID -ne 0 ]]; then
-    if command -v sudo >/dev/null 2>&1; then
-      privilege_cmd="sudo"
-    elif command -v doas >/dev/null 2>&1; then
-      privilege_cmd="doas"
+  local -a manifests=("$ROOT_DIR/packages/common-repo.txt")
+  if [[ "${DISTRO:-}" == "arch" ]]; then
+    manifests+=("$ROOT_DIR/packages/arch-repo.txt")
+  else
+    manifests+=("$ROOT_DIR/packages/artix-repo.txt")
+  fi
+  if [[ "${INIT_SYSTEM:-}" != "systemd" ]]; then
+    manifests+=("$ROOT_DIR/packages/nonsystemd-common.txt")
+  fi
+  manifests+=("$ROOT_DIR/packages/init/${INIT_SYSTEM}.txt")
+
+  local -a repo_pkgs=()
+  local m
+  for m in "${manifests[@]}"; do
+    while IFS= read -r pkg; do
+      repo_pkgs+=("$pkg")
+    done < <(read_manifest "$m")
+  done
+
+  if (( ${#repo_pkgs[@]} > 0 )); then
+    info "Official packages (${#repo_pkgs[@]}): pacman -S --needed"
+    if [[ "${DRY_RUN:-false}" == "true" ]]; then
+      printf '[DRY-RUN] %s pacman -S --needed --noconfirm (%d packages)\n' "${priv:-root}" "${#repo_pkgs[@]}"
     else
-      error "Neither sudo nor doas found (Privilege escalation required for package installation)"
+      ${priv:+$priv} pacman -S --needed --noconfirm "${repo_pkgs[@]}" || {
+        error "Failed to install official packages"
+        return 1
+      }
     fi
+    ((INSTALLED_PACKAGES += ${#repo_pkgs[@]})) || true
   fi
 
-  # --- Official pacman packages ---
-  local official_file="${DOTFILES_DIR}/packages/arch-official.txt"
+  local -a aur_pkgs=()
+  while IFS= read -r pkg; do
+    aur_pkgs+=("$pkg")
+  done < <(read_manifest "$ROOT_DIR/packages/common-aur.txt")
 
-  if [[ ! -f "$official_file" ]]; then
-    error "Official package list not found: $official_file"
+  (( ${#aur_pkgs[@]} > 0 )) || return 0
+
+  local helper=""
+  if command -v paru >/dev/null 2>&1; then
+    helper="paru"
+  elif command -v yay >/dev/null 2>&1; then
+    helper="yay"
   fi
 
-  local -a official_packages=()
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    [[ "$line" =~ ^[[:space:]]*# ]] && continue
-    [[ -z "${line// }" ]] && continue
-    official_packages+=("$line")
-  done <"$official_file"
-
-  if [[ ${#official_packages[@]} -eq 0 ]]; then
-    error "No packages found in: $official_file"
-  fi
-
-  info "Installing ${#official_packages[@]} official packages via pacman..."
-  if [[ "${DRY_RUN:-false}" == "true" ]]; then
-    printf "%b[DRY-RUN]%b  would execute ($privilege_cmd): pacman -S --needed --noconfirm %s package(s)\n" "$CYAN" "$NC" "${#official_packages[@]}"
+  if [[ -n "$helper" ]]; then
+    info "AUR packages (${#aur_pkgs[@]}) via $helper"
+    if [[ "${DRY_RUN:-false}" == "true" ]]; then
+      printf '[DRY-RUN] %s -S --needed --noconfirm (%d packages)\n' "$helper" "${#aur_pkgs[@]}"
+    else
+      "$helper" -S --needed --noconfirm "${aur_pkgs[@]}" || warn "Some AUR packages failed"
+    fi
+    ((INSTALLED_PACKAGES += ${#aur_pkgs[@]})) || true
   else
-    if [[ -n "$privilege_cmd" ]]; then
-      info "Executing privileged command ($privilege_cmd) to install packages via pacman"
-    fi
-    if ! $privilege_cmd pacman -S --needed --noconfirm "${official_packages[@]}"; then
-      error "Failed to install official pacman packages"
-    fi
+    info "No AUR helper found; building ${#aur_pkgs[@]} AUR package(s) via makepkg"
+    local pkg
+    for pkg in "${aur_pkgs[@]}"; do
+      if [[ "${DRY_RUN:-false}" == "true" ]]; then
+        printf '[DRY-RUN] makepkg -si %s\n' "$pkg"
+      else
+        install_aur_with_makepkg "$pkg" || warn "makepkg failed for $pkg"
+      fi
+      ((INSTALLED_PACKAGES++)) || true
+    done
   fi
-
-  export INSTALLED_PACKAGES=${#official_packages[@]}
-  ok "Official packages processed: ${#official_packages[@]}"
-
-  # --- AUR packages ---
-  local aur_file="${DOTFILES_DIR}/packages/arch-aur.txt"
-
-  if [[ ! -f "$aur_file" ]]; then
-    warn "AUR package list not found: $aur_file (skipping AUR packages)"
-    return 0
-  fi
-
-  local -a aur_packages=()
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    [[ "$line" =~ ^[[:space:]]*# ]] && continue
-    [[ -z "${line// }" ]] && continue
-    aur_packages+=("$line")
-  done <"$aur_file"
-
-  if [[ ${#aur_packages[@]} -eq 0 ]]; then
-    info "No AUR packages to install"
-    return 0
-  fi
-
-  local aur_helper=""
-  if command -v yay >/dev/null 2>&1; then
-    aur_helper="yay"
-  elif command -v paru >/dev/null 2>&1; then
-    aur_helper="paru"
-  else
-    warn "No AUR helper (yay or paru) found. Skipping AUR packages."
-    return 0
-  fi
-
-  info "Installing ${#aur_packages[@]} AUR packages using $aur_helper..."
-  if [[ "${DRY_RUN:-false}" == "true" ]]; then
-    printf "%b[DRY-RUN]%b  would execute: %s -S --needed --noconfirm %s package(s)\n" "$CYAN" "$NC" "$aur_helper" "${#aur_packages[@]}"
-  else
-    if ! "$aur_helper" -S --needed --noconfirm "${aur_packages[@]}"; then
-      warn "Failed to install some AUR packages (continuing)"
-    fi
-  fi
-
-  ((INSTALLED_PACKAGES += ${#aur_packages[@]})) || true
-  ok "AUR packages processed: ${#aur_packages[@]}"
 }
