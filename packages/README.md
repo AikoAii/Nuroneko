@@ -1,23 +1,23 @@
 # Nuroneko V2 — Package Manifests
 
-Daftar paket dipisahkan berdasarkan distribusi, repositori, dan init system agar instalasi bersih tanpa menarik dependensi `systemd` di Artix Linux.
+Package lists are split by distribution, repository, and init system so Artix installations never pull `systemd` dependencies.
 
-## Struktur
+## Layout
 
-| File | Deskripsi |
+| File | Description |
 | :--- | :--- |
-| `common-repo.txt` | Paket repositori resmi yang tersedia di Arch dan Artix |
-| `common-aur.txt` | Paket AUR yang kompatibel di Arch dan Artix |
-| `arch-repo.txt` | Paket khusus repositori resmi Arch Linux |
-| `artix-repo.txt` | Paket khusus repositori resmi Artix Linux |
-| `nonsystemd-common.txt` | Paket inti non-systemd untuk seluruh varian Artix (`dbus`, `elogind`) |
-| `init/systemd.txt` | Paket khusus init `systemd` (Arch) |
-| `init/dinit.txt` | Paket service wrapper Artix `dinit` |
-| `init/openrc.txt` | Paket service wrapper Artix `OpenRC` |
-| `init/runit.txt` | Paket service wrapper Artix `runit` |
+| `common-repo.txt` | Official repository packages shared by Arch and Artix |
+| `common-aur.txt` | AUR packages compatible with Arch and Artix |
+| `arch-repo.txt` | Arch-only official repository packages |
+| `artix-repo.txt` | Artix-only official repository packages |
+| `nonsystemd-common.txt` | Non-systemd core packages for all Artix variants (`dbus`, `elogind`) |
+| `init/systemd.txt` | Arch `systemd`-specific packages |
+| `init/dinit.txt` | Artix `dinit` service wrapper packages |
+| `init/openrc.txt` | Artix `OpenRC` service wrapper packages |
+| `init/runit.txt` | Artix `runit` service wrapper packages |
 
-## Aturan Format
+## Format
 
-- Satu nama paket per baris.
-- Baris kosong dan baris diawali `#` diabaikan oleh installer.
-- Paket opsional ditulis sebagai komentar `# <nama-paket>`.
+- One package name per line.
+- Empty lines and lines starting with `#` are ignored.
+- Optional packages are listed as `# <package-name>`.

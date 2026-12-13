@@ -14,7 +14,7 @@
 -- Pilihan:
 -- "dwindle"   -> spiral seimbang (horizontal/vertikal otomatis sesuai rasio window)
 -- "master"    -> window baru selalu jadi master utama, window lama bergeser ke samping
--- "scrolling" -> pita horizontal tetap (tidak mengecil saat di-spam)
+-- "scrolling" -> fixed horizontal ribbon (does not shrink when spammed)
 local ACTIVE_LAYOUT = "dwindle"
 
 local MODULES = {
@@ -40,7 +40,7 @@ force_split         = 0,     -- 0: otomatis spiral | 1: kiri/atas | 2: kanan/baw
         new_status     = "master", -- Window baru langsung menempati area utama (tengah/kiri)
 new_on_top     = false,
 mfact          = 0.55,
-orientation    = "left",   -- Ubah ke "center" jika ingin master di tengah saat >= 3 window
+orientation    = "left",   -- Set to "center" for centered master with >= 3 windows
 smart_resizing = true,
     },
 

@@ -125,7 +125,7 @@ local MOTION_PROFILES = {
         },
     },
 
-    -- 3. Fluid: critically-damped spring cepat untuk kerja harian
+    -- 3. Fluid: fast critically-damped spring for daily work
     fluid = {
         curves = {
             { "fluid_spring", { type = "spring", mass = 1.0, stiffness = 480, damping = 42 } },
@@ -144,7 +144,7 @@ local MOTION_PROFILES = {
         },
     },
 
-    -- 4. Zen Drift: gnomed entry yang tenang + exit super bersih
+    -- 4. Zen Drift: calm gnomed entry with clean exit
     zen_drift = {
         curves = {
             { "zen_in",  { type = "spring", mass = 1.0, stiffness = 330, damping = 29 } },
