@@ -1,0 +1,3 @@
+# Nuroneko V2 — Non-systemd Common Packages (Artix Linux)
+dbus
+elogind

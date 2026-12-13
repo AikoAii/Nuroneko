@@ -1,0 +1,105 @@
+# Nuroneko V2 — Common Official Repository Packages (Arch & Artix)
+# One package per line. Lines starting with # are comments or optional packages.
+
+# --- Core & Script Dependencies ---
+bash
+coreutils
+findutils
+gawk
+grep
+jq
+util-linux
+iproute2
+iw
+pacman-contrib
+rust
+
+# --- Hyprland & Wayland Core ---
+hyprland
+hyprlock
+hypridle
+hyprpicker
+waybar
+rofi
+rofimoji
+mako
+swaync
+awww
+grim
+slurp
+satty
+wl-clipboard
+cliphist
+xdg-desktop-portal
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+xdg-user-dirs
+xdg-utils
+
+# --- Audio, Media & Hardware Control ---
+pipewire
+pipewire-pulse
+wireplumber
+libpulse
+playerctl
+brightnessctl
+
+# --- System & Desktop Integration ---
+polkit
+polkit-gnome
+gnome-keyring
+libnotify
+udiskie
+networkmanager
+network-manager-applet
+bluez
+bluez-utils
+blueman
+sddm
+qt5-wayland
+qt6-wayland
+qt6-declarative
+qt5ct
+qt6ct
+
+# --- Shell, Terminal, Editor & TUI ---
+kitty
+fish
+starship
+zoxide
+fzf
+fd
+bat
+eza
+ripgrep
+neovim
+git
+tmux
+yazi
+ouch
+btop
+cava
+fastfetch
+
+# --- OCR & Image Processing ---
+imagemagick
+tesseract
+tesseract-data-eng
+tesseract-data-ind
+
+# --- Fonts & Icons ---
+papirus-icon-theme
+ttf-jetbrains-mono-nerd
+ttf-nerd-fonts-symbols
+noto-fonts
+noto-fonts-emoji
+
+# --- Optional Applications & Utilities ---
+nemo
+file-roller
+qalculate-qt
+mpv
+imv
+gping
+curlie
+ffmpeg

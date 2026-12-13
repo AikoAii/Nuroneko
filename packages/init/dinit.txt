@@ -1,0 +1,6 @@
+# Nuroneko V2 — Artix Linux (dinit) Service Packages
+dbus-dinit
+elogind-dinit
+networkmanager-dinit
+bluez-dinit
+sddm-dinit

@@ -1,0 +1,2 @@
+# Nuroneko V2 — Artix Linux Specific Official Packages
+# Non-systemd core packages are in nonsystemd-common.txt; init scripts in init/*.txt.

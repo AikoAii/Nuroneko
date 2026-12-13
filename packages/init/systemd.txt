@@ -1,0 +1,2 @@
+# Nuroneko V2 — Arch Linux (systemd) Specific Packages
+# systemd is part of the Arch base system.

@@ -1,0 +1,9 @@
+[package]
+name = "nuroneko-tools"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+description = "Small Rust utilities for the Nuroneko desktop environment"
+
+[profile.release]
+strip = true
