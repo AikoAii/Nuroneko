@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 #
 # cavbar.sh - Waybar audio visualizer using cava.

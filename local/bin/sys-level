@@ -69,8 +69,22 @@ send_osd() {
 
 detect_audio_backend() {
     case "$AUDIO_BACKEND" in
-        auto|pipewire|pulseaudio)
-            return 0
+        auto)
+            if command -v wpctl >/dev/null 2>&1; then
+                printf 'pipewire\n'
+            elif command -v pactl >/dev/null 2>&1; then
+                printf 'pulseaudio\n'
+            else
+                return 1
+            fi
+            ;;
+        pipewire)
+            command -v wpctl >/dev/null 2>&1 || return 1
+            printf 'pipewire\n'
+            ;;
+        pulseaudio)
+            command -v pactl >/dev/null 2>&1 || return 1
+            printf 'pulseaudio\n'
             ;;
         *)
             printf 'Invalid audio backend: %s\n' "$AUDIO_BACKEND" >&2

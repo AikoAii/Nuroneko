@@ -36,19 +36,21 @@ deploy_configs() {
     deploy_item "$src" "$config_home/$name"
   done
 
-  for src in "$ROOT_DIR/local/bin"/*; do
-    [[ -e "$src" ]] || continue
-    name=$(basename "$src")
-    case "$name" in
-      media-title|sysinfo|waybar-theme-refresh)
-        warn "Excluded unverified ELF binary: $name"
-        continue
-        ;;
-      bar-info|cavbar.sh|power-profile|sys-level|rofi-menu)
-        warn "Excluded script with known upstream/shebang issues: $name"
-        continue
-        ;;
-    esac
+  local -a bin_allowlist=(
+    bar-info
+    cavbar.sh
+    net-ctl
+    power-profile
+    rofi-menu
+    screenshot
+    sys-level
+    toggle-floating
+    wallpaper
+  )
+
+  for name in "${bin_allowlist[@]}"; do
+    src="$ROOT_DIR/local/bin/$name"
+    [[ -f "$src" ]] || { warn "Missing allowlisted script: $name"; continue; }
     deploy_item "$src" "$bin_dir/$name"
     if [[ "${DRY_RUN:-false}" != "true" && -f "$bin_dir/$name" ]]; then
       chmod +x "$bin_dir/$name" || true

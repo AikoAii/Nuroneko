@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 
 [[ -n "${_NURONEKO_COMMON_LOADED:-}" ]] && return 0
