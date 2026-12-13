@@ -37,4 +37,4 @@ alias cv="wl-paste"
 
 # --- QUICK CONFIG ACCESS ---
 alias fishcfg="nvim ~/.config/fish/config.fish"
-alias abbrcfg="nvim ~/.config/fish/conf.d/01-abbr.fish"
+alias abbrcfg="nvim ~/.config/fish/conf.d/abbrs.fish"

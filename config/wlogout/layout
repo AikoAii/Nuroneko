@@ -6,7 +6,7 @@
 }
 {
     "label" : "logout",
-    "action" : "hyprctl dispatch 'hl.dsp.exit()'",
+    "action" : "hyprctl dispatch exit",
     "text" : "  Logout [E]",
     "keybind" : "e"
 }

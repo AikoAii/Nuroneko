@@ -38,7 +38,6 @@
   "widgets": [
     "buttons-grid",
     "volume",
-    "backlight",
     "mpris",
     "title",
     "notifications"
@@ -98,13 +97,6 @@
     "volume": {
       "label": "󰕾",
       "show-per-app": false
-    },
-
-    "backlight": {
-      "label": "󰃠",
-      "device": "amdgpu_bl1",
-      "subsystem": "backlight",
-      "min": 1
     },
 
     "mpris": {

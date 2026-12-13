@@ -9,9 +9,11 @@
 -- Centralized Personal Preferences (Edit here instead of hunting across modules)
 -- --------------------------------------------------------------------------------------------------
 
-local sys   = require("lua.lib.sys")
-local theme = require("lua.theme")
-local P     = theme.palette
+local home       = os.getenv("HOME") or ""
+local xdg_config = os.getenv("XDG_CONFIG_HOME") or (home .. "/.config")
+local xdg_data   = os.getenv("XDG_DATA_HOME") or (home .. "/.local/share")
+local theme      = require("lua.theme")
+local P          = theme.palette
 
 local settings = {
     -- Primary modifier key ("SUPER" | "ALT")
@@ -325,7 +327,7 @@ local settings = {
         resize_step   = 35,
         zoom_step     = 0.25,
         zoom_max      = 3.0,
-        ui_file       = sys.xdg_config .. "/hypr/keybinds_ui.txt",
+        ui_file       = xdg_config .. "/hypr/keybinds_ui.txt",
         scratch_class = "scratchpad",
         wlogout       = {
             buttons_per_row = 3,
@@ -345,7 +347,7 @@ local settings = {
             keyring    = true,
             polkit     = true,
             portals    = true,
-            pipewire   = not sys.has_dinit_user_service("pipewire"),
+            pipewire   = true,
             bar        = true,
             notify     = true,
             idle       = true,
@@ -357,7 +359,7 @@ local settings = {
             udiskie    = true,
             gtk_sync   = true,
         },
-        wallpaper_file   = sys.xdg_data .. "/wallpapers/current",
+        wallpaper_file   = xdg_data .. "/wallpapers/current",
         wallpaper_format = "xrgb", -- valid awww-daemon formats: argb | abgr | rgb | bgr
         polkit_bins      = {
             "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1",

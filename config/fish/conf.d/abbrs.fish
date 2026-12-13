@@ -19,8 +19,10 @@ abbr -a py python
 abbr -a gpp 'g++ -std=c++23 -Wall -Wextra -Wpedantic'
 abbr -a serve 'python -m http.server'
 
-# --- ARTIX LINUX (PACMAN & DINIT) ---
-abbr -a dnt 'sudo dinitctl'
+# --- PACKAGE & SERVICE MANAGEMENT ---
+if type -q dinitctl
+    abbr -a dnt 'sudo dinitctl'
+end
 abbr -a pac 'sudo pacman -S'
 abbr -a update 'sudo pacman -Syu'
 abbr -a remove 'sudo pacman -Rns'

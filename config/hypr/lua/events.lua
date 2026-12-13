@@ -9,30 +9,35 @@
 -- Reactive Hyprland 0.57.x Lua Event Hooks
 -- --------------------------------------------------------------------------------------------------
 
-local sys      = require("lua.lib.sys")
-local settings = require("lua.settings")
+local function notify(msg)
+    local quoted = "'" .. tostring(msg):gsub("'", "'\\''") .. "'"
+    hl.exec_cmd("command -v notify-send >/dev/null 2>&1 && notify-send -a Hyprland " .. quoted)
+end
 
-local cfg = settings.events or {}
+local cfg = {
+    notify_monitor_hotplug = true,
+    notify_screenshare     = true,
+}
 
-if cfg.notify_monitor_hotplug ~= false then
+if cfg.notify_monitor_hotplug then
     hl.on("monitor.added", function(mon)
         local label = (mon and mon.name and mon.name ~= "") and mon.name or "Unknown"
-        sys.notify("Monitor connected: " .. label, { icon = "info", timeout = 2500 })
+        notify("Monitor connected: " .. label)
     end)
 
     hl.on("monitor.removed", function(mon)
         local label = (mon and mon.name and mon.name ~= "") and mon.name or "Unknown"
-        sys.notify("Monitor disconnected: " .. label, { icon = "warn", timeout = 2500 })
+        notify("Monitor disconnected: " .. label)
     end)
 end
 
-if cfg.notify_screenshare ~= false then
+if cfg.notify_screenshare then
     hl.on("screenshare.state", function(active, _, name)
         local target = (name and name ~= "") and (" (" .. name .. ")") or ""
         if active then
-            sys.notify("Screenshare started" .. target, { icon = "warn", timeout = 2500 })
+            notify("Screenshare started" .. target)
         else
-            sys.notify("Screenshare stopped" .. target, { icon = "ok", timeout = 2000 })
+            notify("Screenshare stopped" .. target)
         end
     end)
 end

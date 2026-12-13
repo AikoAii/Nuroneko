@@ -18,14 +18,8 @@ local KEYBOARD = {
     numlock = true,
 }
 
-local DEVICES = {
-    {
-        enabled       = true,
-        name          = "fantech-fantech-kanata-s-vx9s",
-        sensitivity   = 0.2,
-        accel_profile = "flat",
-    },
-}
+-- Optional per-device overrides (add device-specific blocks here if needed).
+local DEVICES = {}
 
 hl.config({
     input = {

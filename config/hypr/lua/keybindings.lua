@@ -113,7 +113,7 @@ for key, d in pairs(directions) do
 
 	hl.bind(mod .. " + ESCAPE", hl.dsp.exec_cmd(v.powermenu))
 	hl.bind(mod .. " + CTRL + R", hl.dsp.exec_cmd("hyprctl reload"))
-	hl.bind(mod .. " + SHIFT + B", hl.dsp.exec_cmd("pkill -x waybar || waybar"))
+	hl.bind(mod .. " + SHIFT + B", hl.dsp.exec_cmd("sh -c 'pkill -x waybar; while pgrep -x waybar >/dev/null 2>&1; do sleep 0.1; done; exec waybar'"))
 
 	hl.bind(mod .. " + SHIFT + L", hl.dsp.exec_cmd(v.lock))
 	hl.bind(mod .. " + CTRL + SHIFT + P", hl.dsp.exec_cmd(v.suspend))
