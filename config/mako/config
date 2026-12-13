@@ -1,0 +1,33 @@
+
+# Mako configuration
+# Dynamic colors are added at runtime.
+
+# Appearance
+font=JetBrainsMono Nerd Font 10
+width=330
+height=130
+margin=12
+padding=14
+border-size=2
+border-radius=12
+max-visible=4
+layer=overlay
+anchor=top-right
+
+# Icons and content
+icons=1
+max-icon-size=44
+icon-location=left
+markup=1
+actions=1
+text-alignment=left
+
+# Timeout and sorting
+default-timeout=5000
+ignore-timeout=0
+sort=-time
+
+# High urgency
+[urgency=high]
+border-color=#f38ba8
+default-timeout=0

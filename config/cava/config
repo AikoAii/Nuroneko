@@ -1,0 +1,24 @@
+# Nuroneko Cava terminal visualizer (color section synced by wallpaper script)
+[general]
+bars = 0
+bar_width = 2
+bar_spacing = 1
+framerate = 60
+
+[output]
+method = ncurses
+
+[smoothing]
+noise_reduction = 77
+
+[input]
+method = pulse
+source = auto
+
+[color]
+gradient = 1
+
+gradient_color_1 = '#7f596a'
+gradient_color_2 = '#d795ad'
+gradient_color_3 = '#eda6c0'
+gradient_color_4 = '#eed2dd'

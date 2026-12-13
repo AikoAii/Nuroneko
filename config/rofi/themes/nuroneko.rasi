@@ -1,0 +1,84 @@
+/* Nuroneko - Main Launcher (Rofi theme) */
+
+@theme "theme"
+
+window {
+    location:         center;
+    anchor:           center;
+    width:            38em;
+    transparency:     "real";
+    border:           1px;
+    border-radius:    16px;
+    border-color:     @main-br;
+    background-color: @main-bg;
+}
+
+mainbox {
+    orientation:      vertical;
+    children:         [ inputbar, listview ];
+    spacing:          0.65em;
+    padding:          0.9em;
+    background-color: transparent;
+}
+
+inputbar {
+    children:         [ prompt, entry ];
+    spacing:          0.25em;
+    padding:          0.3em 0.6em;
+    border:           1px;
+    border-radius:    10px;
+    border-color:     @main-br;
+    background-color: @surface;
+    text-color:       @main-fg;
+}
+
+prompt {
+    padding:          0.4em 0.5em;
+    background-color: transparent;
+    text-color:       @main-ex;
+}
+
+entry {
+    placeholder:       "Search…";
+    placeholder-color: @dim;
+    padding:           0.4em;
+    background-color:  transparent;
+    text-color:        @main-fg;
+}
+
+listview {
+    columns:          1;
+    lines:            8;
+    spacing:          4px;
+    cycle:            true;
+    scrollbar:        false;
+    background-color: transparent;
+    text-color:       @main-fg;
+}
+
+element {
+    spacing:          0.7em;
+    padding:          0.5em 0.8em;
+    border:           1px;
+    border-radius:    10px;
+    border-color:     transparent;
+    background-color: @glass;
+    text-color:       @main-fg;
+}
+
+element selected.normal {
+    border-color:     @select-br;
+    background-color: @select-bg;
+    text-color:       @select-fg;
+}
+
+element-icon {
+    size:             1.4em;
+    background-color: transparent;
+}
+
+element-text {
+    vertical-align:   0.5;
+    background-color: transparent;
+    text-color:       inherit;
+}

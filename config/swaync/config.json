@@ -1,0 +1,126 @@
+{
+  "$schema": "/etc/xdg/swaync/configSchema.json",
+
+  "positionX": "right",
+  "positionY": "top",
+  "layer": "overlay",
+  "control-center-layer": "overlay",
+  "control-center-exclusive-zone": false,
+  "layer-shell-cover-screen": false,
+
+  "notification-window-width": 360,
+  "control-center-width": 392,
+  "control-center-margin-top": 46,
+  "control-center-margin-right": 10,
+  "control-center-margin-bottom": 10,
+
+  "notification-2fa-action": true,
+  "notification-inline-replies": false,
+  "notification-icon-size": 38,
+  "notification-body-image-height": 110,
+  "notification-body-image-width": 220,
+  "notification-grouping": false,
+
+  "timeout": 5,
+  "timeout-low": 3,
+  "timeout-critical": 0,
+
+  "fit-to-screen": true,
+  "relative-timestamps": true,
+  "keyboard-shortcuts": true,
+  "image-visibility": "when-available",
+  "transition-time": 160,
+  "hide-on-clear": false,
+  "hide-on-action": true,
+  "script-fail-notify": false,
+  "cssPriority": "user",
+
+  "widgets": [
+    "buttons-grid",
+    "volume",
+    "backlight",
+    "mpris",
+    "title",
+    "notifications"
+  ],
+
+  "widget-config": {
+    "buttons-grid": {
+      "buttons-per-row": 4,
+      "actions": [
+        {
+          "label": "󰖩",
+          "type": "toggle",
+          "command": "[ \"$SWAYNC_TOGGLE_STATE\" = true ] && nmcli radio wifi on || nmcli radio wifi off",
+          "update-command": "nmcli -t -f WIFI g 2>/dev/null | grep -qx enabled && echo true || echo false"
+        },
+        {
+          "label": "󰂯",
+          "type": "toggle",
+          "command": "[ \"$SWAYNC_TOGGLE_STATE\" = true ] && bluetoothctl power on || bluetoothctl power off",
+          "update-command": "bluetoothctl show 2>/dev/null | grep -q Powered:.yes && echo true || echo false"
+        },
+        {
+          "label": "󰀝",
+          "type": "toggle",
+          "command": "[ \"$SWAYNC_TOGGLE_STATE\" = true ] && nmcli radio all off || nmcli radio all on",
+          "update-command": "nmcli -t -f WIFI g 2>/dev/null | grep -qx disabled && echo true || echo false"
+        },
+        {
+          "label": "󰌪",
+          "type": "toggle",
+          "command": "[ \"$SWAYNC_TOGGLE_STATE\" = true ] && hyprshade on blue-light-filter || hyprshade off",
+          "update-command": "hyprshade current 2>/dev/null | grep -qx blue-light-filter && echo true || echo false"
+        },
+        {
+          "label": "󰂛",
+          "type": "toggle",
+          "command": "[ \"$SWAYNC_TOGGLE_STATE\" = true ] && swaync-client --dnd-on || swaync-client --dnd-off; pkill -RTMIN+4 waybar",
+          "update-command": "swaync-client --get-dnd 2>/dev/null | grep -qx true && echo true || echo false"
+        },
+        {
+          "label": "󰅶",
+          "type": "toggle",
+          "command": "[ \"$SWAYNC_TOGGLE_STATE\" = true ] && pkill -STOP -x hypridle || pkill -CONT -x hypridle",
+          "update-command": "ps -C hypridle -o state= 2>/dev/null | grep -q T && echo true || echo false"
+        },
+        {
+          "label": "󰄀",
+          "command": "swaync-client -cp && sleep 0.25 && screenshot region"
+        },
+        {
+          "label": "󰌾",
+          "command": "swaync-client -cp && sleep 0.15 && (pidof hyprlock || hyprlock)"
+        }
+      ]
+    },
+
+    "volume": {
+      "label": "󰕾",
+      "show-per-app": false
+    },
+
+    "backlight": {
+      "label": "󰃠",
+      "device": "amdgpu_bl1",
+      "subsystem": "backlight",
+      "min": 1
+    },
+
+    "mpris": {
+      "autohide": true,
+      "show-album-art": "when-available",
+      "loop-carousel": false
+    },
+
+    "title": {
+      "text": "Notifications",
+      "clear-all-button": true,
+      "button-text": "Clear"
+    },
+
+    "notifications": {
+      "vexpand": false
+    }
+  }
+}

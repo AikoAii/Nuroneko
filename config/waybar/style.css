@@ -1,0 +1,513 @@
+/* Nuroneko Waybar */
+
+@import "themes/nuroneko-dynamic.css";
+
+/* 00. Color tokens */
+@define-color fg              #E6F1EC;
+@define-color subtext         #A9BDB7;
+@define-color muted           #718780;
+
+@define-color highlight       rgba(255, 255, 255, 0.05);
+@define-color highlight-tile  rgba(255, 255, 255, 0.025);
+@define-color highlight-hi    rgba(255, 255, 255, 0.18);
+@define-color press-shadow    rgba(0, 0, 0, 0.18);
+
+@define-color border-subtle   rgba(163, 207, 195, 0.12);
+@define-color border-tile     rgba(163, 207, 195, 0.09);
+@define-color border-seam     rgba(163, 207, 195, 0.18);
+@define-color border-hover    alpha(@nr-primary, 0.36);
+@define-color primary-border  alpha(@nr-primary, 0.38);
+@define-color primary-press   alpha(@nr-primary, 0.24);
+
+@define-color green           #9ED496;
+@define-color green-soft      rgba(158, 212, 150, 0.14);
+@define-color green-press     rgba(158, 212, 150, 0.24);
+@define-color green-border    rgba(158, 212, 150, 0.34);
+
+@define-color warning         #E5B567;
+@define-color warning-soft    rgba(229, 181, 103, 0.15);
+@define-color warning-press   rgba(229, 181, 103, 0.25);
+@define-color warning-border  rgba(229, 181, 103, 0.36);
+@define-color on-warning      #2B2111;
+
+@define-color critical        #EB7D78;
+@define-color critical-soft   rgba(235, 125, 120, 0.16);
+@define-color critical-press  rgba(235, 125, 120, 0.26);
+@define-color critical-border rgba(235, 125, 120, 0.38);
+@define-color on-critical     #2D1412;
+
+/* 01. Base, tooltips, and menus */
+* {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  text-shadow: none;
+  background-image: none;
+  font-family: "JetBrainsMono Nerd Font", "Symbols Nerd Font", monospace;
+  font-size: 12px;
+  font-weight: 500;
+  min-height: 0;
+  transition:
+  background-color 150ms cubic-bezier(0.25, 0.8, 0.25, 1),
+  color 150ms cubic-bezier(0.25, 0.8, 0.25, 1),
+  border-color 150ms cubic-bezier(0.25, 0.8, 0.25, 1),
+  opacity 160ms ease;
+}
+
+window#waybar {
+  background-color: transparent;
+  color: @fg;
+}
+
+window#waybar.hidden { opacity: 0.2; }
+
+tooltip,
+tooltip decoration,
+menu {
+  background-color: @nr-tooltip-bg;
+  color: @fg;
+  border: 1px solid @border-hover;
+  border-radius: 12px;
+}
+
+tooltip decoration { border: none; }
+tooltip label { padding: 9px 13px; }
+menu { border-radius: 11px; padding: 5px; }
+menu separator { background-color: @border-subtle; min-height: 1px; margin: 4px 6px; }
+menuitem { border-radius: 7px; padding: 5px 10px; }
+menuitem:hover { background-color: @nr-primary-soft; }
+menuitem:disabled { color: @muted; }
+
+/* 02. Outer islands and inner tiles */
+#tray-drawer,
+#workspaces,
+#submap,
+#custom-media-title,
+#custom-cava,
+#custom-network-traffic,
+#system-info,
+#privacy,
+#system-levels,
+#keyboard,
+#time,
+#control-panel {
+background-color: @nr-surface;
+color: @fg;
+border: 1px solid @border-subtle;
+border-radius: 11px;
+box-shadow: inset 0 1px 0 @highlight;
+min-height: 29px;
+padding: 0 3px;
+}
+
+#tray-drawer:hover,
+#workspaces:hover,
+#submap:hover,
+#custom-media-title:hover,
+#custom-cava:hover,
+#custom-network-traffic:hover,
+#system-info:hover,
+#privacy:hover,
+#system-levels:hover,
+#keyboard:hover,
+#time:hover,
+#control-panel:hover {
+background-color: @nr-surface-alt;
+border-color: @border-hover;
+}
+
+#custom-sys-toggle,
+.sys-drawer-item,
+#privacy-item,
+#custom-power-profile,
+#custom-brightness,
+#custom-battery,
+#custom-volume,
+#custom-microphone,
+#custom-updates,
+#custom-do-not-disturb,
+#bluetooth,
+#custom-networkmanager,
+#custom-power {
+background-color: @nr-tile-bg;
+color: @fg;
+border: 1px solid @border-tile;
+border-radius: 8px;
+box-shadow: inset 0 1px 0 @highlight-tile;
+min-height: 22px;
+margin: 3px 2px;
+padding: 0 8px;
+}
+
+#custom-sys-toggle:hover,
+.sys-drawer-item:hover,
+#privacy-item:hover,
+#custom-power-profile:hover,
+#custom-brightness:hover,
+#custom-battery:hover,
+#custom-volume:hover,
+#custom-microphone:hover,
+#custom-updates:hover,
+#custom-do-not-disturb:hover,
+#bluetooth:hover,
+#custom-networkmanager:hover {
+background-color: @nr-tile-hover;
+border-color: @border-hover;
+}
+
+#custom-sys-toggle:active,
+#custom-power-profile:active,
+#custom-brightness:active,
+#custom-battery:active,
+#custom-volume:active,
+#custom-microphone:active,
+#custom-updates:active,
+#custom-do-not-disturb:active,
+#bluetooth:active,
+#custom-networkmanager:active,
+#custom-media-title:active,
+#custom-network-traffic:active,
+#workspaces button:active {
+background-color: @primary-press;
+border-color: @primary-border;
+}
+
+/* 03. Solid primary pills and split capsules */
+#custom-launcher,
+#custom-cpu,
+#custom-ram,
+#custom-temp,
+#keyboard-state label.locked,
+#time #clock,
+#workspaces button.active {
+background-color: @nr-primary;
+color: @nr-on-primary;
+border: 1px solid transparent;
+border-radius: 8px;
+box-shadow: inset 0 1px 0 @highlight-hi;
+font-weight: 700;
+min-height: 22px;
+margin: 3px 2px;
+padding: 0 8px;
+}
+
+#custom-launcher:hover,
+#custom-cpu:hover,
+#custom-ram:hover,
+#custom-temp:hover,
+#time #clock:hover,
+#workspaces button.active:hover {
+background-color: @nr-primary-hover;
+color: @nr-on-primary;
+border-color: transparent;
+}
+
+#custom-launcher:active,
+#custom-cpu:active,
+#custom-ram:active,
+#custom-temp:active,
+#time #clock:active {
+background-color: @nr-primary;
+color: @nr-on-primary;
+box-shadow: inset 0 2px 0 @press-shadow;
+}
+
+/* Split capsule halves */
+#custom-launcher { font-size: 13.5px; min-width: 26px; padding: 0 6px 0 8px; }
+#tray-drawer:hover #custom-launcher { border-radius: 8px 0 0 8px; margin-right: 0; }
+
+#tray,
+#language,
+#time #idle_inhibitor {
+background-color: @nr-tile-bg;
+border: 1px solid @border-tile;
+box-shadow: inset 0 1px 0 @highlight-tile;
+min-height: 22px;
+}
+
+#tray {
+color: @fg;
+border-left: 1px solid @border-seam;
+border-radius: 0 8px 8px 0;
+margin: 3px 2px 3px 0;
+padding: 0 8px 0 7px;
+}
+
+#language {
+color: @nr-primary;
+font-weight: 700;
+border-right: none;
+border-radius: 8px 0 0 8px;
+margin: 3px 0 3px 2px;
+padding: 0 8px;
+}
+
+#time #idle_inhibitor {
+color: @subtext;
+border-right: 1px solid @border-seam;
+border-radius: 8px 0 0 8px;
+min-width: 18px;
+margin: 3px 0 3px 2px;
+padding: 0 7px 0 5px;
+}
+
+#tray:hover,
+#time #idle_inhibitor:hover {
+background-color: @nr-tile-hover;
+border-color: @border-hover;
+border-left-color: @border-seam;
+border-right-color: @border-seam;
+}
+
+#keyboard-state,
+#keyboard-state label { min-width: 0; margin: 0; padding: 0; }
+
+#keyboard-state label.locked {
+border-left: none;
+border-radius: 0 8px 8px 0;
+letter-spacing: 0.3px;
+margin: 3px 2px 3px 0;
+padding: 0 8px 0 7px;
+}
+
+#time #clock {
+border-left: none;
+border-radius: 0 8px 8px 0;
+letter-spacing: 0.3px;
+margin: 3px 2px 3px 0;
+padding: 0 10px 0 9px;
+}
+
+/* 04. Module sizing and layout */
+#tray > widget,
+#tray > .passive,
+#tray > .active,
+#tray > .needs-attention { margin: 0 3px; }
+#tray > widget:hover { background-color: @nr-primary-soft; border-radius: 6px; }
+#tray > .passive { opacity: 0.55; }
+#tray > .passive:hover { opacity: 1; }
+#tray > .needs-attention { background-color: @critical-soft; border-radius: 6px; }
+
+#workspaces button {
+background-color: transparent;
+color: @subtext;
+border: 1px solid transparent;
+border-radius: 8px;
+min-width: 18px;
+margin: 3px 1px;
+padding: 0 6px;
+}
+
+#workspaces button.empty,
+#workspaces button.persistent { color: @muted; opacity: 0.85; }
+#workspaces button.special { color: @nr-primary; opacity: 1; }
+#workspaces button:hover { background-color: @nr-tile-hover; color: @fg; border-color: @border-hover; opacity: 1; }
+#workspaces button.active { min-width: 26px; padding: 0 9px; opacity: 1; }
+
+#submap { font-weight: 700; padding: 0 10px; }
+#custom-media-title { font-weight: 600; padding: 0 10px; }
+#custom-media-title.paused,
+#custom-media-title.stopped { color: @muted; font-weight: 500; }
+
+#custom-cava {
+color: @nr-primary;
+font-size: 11px;
+font-weight: 600;
+letter-spacing: 1px;
+margin-left: 4px;
+padding: 0 8px;
+transition: none;
+}
+
+#custom-cava.paused { color: @muted; opacity: 0.65; }
+#custom-network-traffic { color: @subtext; font-size: 11px; font-weight: 600; padding: 0 10px; }
+
+#custom-sys-toggle { color: @nr-primary; font-size: 13px; font-weight: 700; min-width: 24px; padding: 0 6px; }
+#privacy-item { color: @subtext; padding: 0 7px; }
+
+#custom-power-profile,
+#custom-do-not-disturb,
+#bluetooth,
+#custom-power { min-width: 24px; padding: 0 6px; }
+
+#custom-brightness,
+#custom-battery,
+#custom-volume,
+#custom-microphone { color: @nr-primary; font-weight: 600; min-width: 42px; padding: 0 6px; }
+
+#custom-updates,
+#custom-networkmanager { color: @subtext; min-width: 22px; padding: 0 8px; }
+
+#custom-power-profile { color: @nr-primary; }
+
+#custom-brightness.low,
+#custom-brightness.min,
+#custom-volume.low,
+#custom-microphone.low { color: @subtext; }
+
+#bluetooth.off,
+#bluetooth.disabled { color: @muted; }
+
+/* Collapse inactive modules */
+#custom-cava.hidden,
+#custom-media-title.hidden,
+#custom-network-traffic.hidden,
+#custom-network-traffic.offline {
+background-color: transparent;
+color: transparent;
+border-width: 0;
+box-shadow: none;
+min-width: 0;
+min-height: 0;
+margin: 0;
+padding: 0;
+font-size: 0;
+opacity: 0;
+animation: none;
+}
+
+/* 05. Semantic states */
+#submap,
+#language:hover,
+#time #idle_inhibitor.activated,
+#workspaces button.visible,
+#privacy-item.audio-out,
+#custom-power-profile.performance,
+#custom-brightness.high,
+#custom-brightness.max,
+#custom-battery.full,
+#custom-volume.high,
+#custom-volume.max,
+#custom-volume.full,
+#custom-volume.warning,
+#custom-microphone.high,
+#custom-microphone.max,
+#custom-microphone.full,
+#custom-microphone.warning,
+#custom-updates.syncing,
+#custom-do-not-disturb,
+#bluetooth.on,
+#bluetooth.discoverable,
+#bluetooth.discovering,
+#bluetooth.pairable,
+#bluetooth.connected,
+#custom-networkmanager.connected,
+#custom-power {
+background-color: @nr-primary-soft;
+color: @nr-primary;
+border-color: @primary-border;
+}
+
+#time #idle_inhibitor.activated:hover,
+#custom-power-profile.performance:hover,
+#custom-volume.warning:hover,
+#custom-microphone.warning:hover,
+#custom-updates.syncing:hover,
+#custom-do-not-disturb:hover,
+#bluetooth.on:hover,
+#bluetooth.discoverable:hover,
+#bluetooth.discovering:hover,
+#bluetooth.pairable:hover,
+#bluetooth.connected:hover,
+#custom-networkmanager.connected:hover {
+background-color: @primary-press;
+border-color: @primary-border;
+}
+
+#custom-power-profile.power-saver,
+#custom-battery.charging,
+#custom-battery.plugged {
+background-color: @green-soft;
+color: @green;
+border-color: @green-border;
+}
+
+#custom-power-profile.power-saver:hover,
+#custom-battery.charging:hover,
+#custom-battery.plugged:hover {
+background-color: @green-press;
+}
+
+#custom-network-traffic.warning,
+#custom-cpu.warning,
+#custom-ram.warning,
+#custom-temp.warning,
+#custom-battery.warning,
+#custom-battery.low,
+#custom-updates.warning,
+#custom-updates.partial,
+#custom-networkmanager.connecting {
+background-color: @warning-soft;
+color: @warning;
+border-color: @warning-border;
+}
+
+#custom-updates.warning,
+#custom-updates.partial,
+#custom-power-profile.performance,
+#custom-power { font-weight: 700; }
+
+#custom-updates.warning:hover,
+#custom-updates.partial:hover { background-color: @warning-press; }
+
+#custom-network-traffic.critical,
+#custom-volume.muted,
+#custom-microphone.muted,
+#custom-microphone.off,
+#custom-updates.error,
+#custom-do-not-disturb.enabled,
+#custom-do-not-disturb.on,
+#custom-networkmanager.disconnected,
+#custom-networkmanager.offline,
+#custom-networkmanager.disabled,
+#custom-networkmanager.critical,
+#custom-power:hover {
+background-color: @critical-soft;
+color: @critical;
+border-color: @critical-border;
+}
+
+#custom-volume.muted:hover,
+#custom-microphone.muted:hover,
+#custom-microphone.off:hover,
+#custom-do-not-disturb.enabled:hover,
+#custom-do-not-disturb.on:hover {
+background-color: @critical-press;
+}
+
+#privacy-item.screenshare,
+#privacy-item.screenshare:hover {
+background-color: @warning;
+color: @on-warning;
+border-color: transparent;
+}
+
+#privacy-item.audio-in,
+#privacy-item.audio-in:hover,
+#custom-cpu.critical,
+#custom-ram.critical,
+#custom-temp.critical,
+#custom-battery.critical,
+#workspaces button.urgent,
+#custom-power:active {
+background-color: @critical;
+color: @on-critical;
+border-color: transparent;
+font-weight: 700;
+opacity: 1;
+}
+
+@keyframes urgent-blink {
+  0% { opacity: 1; }
+  50% { opacity: 0.55; }
+  100% { opacity: 1; }
+}
+
+@keyframes battery-critical-pulse {
+  0% { opacity: 1; }
+  50% { opacity: 0.76; }
+  100% { opacity: 1; }
+}
+
+#workspaces button.urgent { animation: urgent-blink 1.2s ease-in-out 4; }
+#custom-battery.critical { animation: battery-critical-pulse 2.2s ease-in-out infinite; }
