@@ -1,65 +1,129 @@
-# Nuroneko V2
+<p align="center">
+  <img src="assets/previews/logo.svg" width="260" alt="Nuroneko logo">
+</p>
 
-Modular Hyprland (`0.57.x` Lua) desktop environment and multi-init installation framework for Arch Linux and Artix Linux.
+<h1 align="center">Nuroneko</h1>
 
-## Supported Platforms
+<p align="center">
+  <strong>A modular Hyprland desktop environment for Arch Linux and Artix Linux.</strong><br>
+  One integrated Wayland workflow, backed by a modular installer and multi-init support.
+</p>
 
-| Distribution | Init System | Session |
-| :--- | :--- | :--- |
-| Arch Linux | `systemd` | Native `start-hyprland` |
-| Artix Linux | `dinit` | `nuroneko-hyprland-session` (D-Bus wrapper) |
-| Artix Linux | `OpenRC` | `nuroneko-hyprland-session` (D-Bus wrapper) |
-| Artix Linux | `runit` | `nuroneko-hyprland-session` (D-Bus wrapper) |
+<p align="center">
+  <a href="https://github.com/AikoAii/nuroneko/commits"><img src="https://img.shields.io/github/last-commit/AikoAii/nuroneko?style=flat-square" alt="Last commit"></a>
+  <a href="https://github.com/AikoAii/nuroneko/stargazers"><img src="https://img.shields.io/github/stars/AikoAii/nuroneko?style=flat-square" alt="GitHub stars"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/github/license/AikoAii/nuroneko?style=flat-square" alt="License"></a>
+  <img src="https://img.shields.io/badge/version-v2.0.0-5e81ac?style=flat-square" alt="Version 2.0.0">
+</p>
+
+<p align="center">
+  <a href="#overview">Overview</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#platforms">Platforms</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#documentation">Documentation</a>
+</p>
+
+---
+
+## Overview
+
+**Nuroneko** is a modular desktop environment built around **Hyprland 0.57.x**. It brings together the compositor, status bar, launcher, notifications, wallpaper and color synchronization, screenshot/OCR tools, clipboard, shell utilities, and desktop integration.
+
+Rather than maintaining each application as an unrelated dotfile, Nuroneko organizes configuration, runtime scripts, package manifests, and installer modules into one project. Its installer targets Arch Linux and Artix Linux, including `systemd`, `dinit`, `OpenRC`, and `runit` setups.
+
+## Preview
+
+<p align="center">
+  <a href="https://youtu.be/w_LmZ3DnkMw?si=jRVfj1dQAXsSO_lg">
+    <img src="assets/previews/thumbnail.png" width="100%" alt="Watch the Nuroneko desktop showcase">
+  </a>
+</p>
+
+<p align="center">
+  <img src="assets/previews/desktop.png" width="32%" alt="Desktop">
+  <img src="assets/previews/launcher.png" width="32%" alt="Application launcher">
+  <img src="assets/previews/wallpaper.png" width="32%" alt="Wallpaper theming">
+</p>
 
 ## Features
 
-- **Hyprland Lua configuration**: Modular `config/hypr/lua/` setup with Waybar, Rofi, Mako/SwayNC, Hypridle, Hyprlock, and Wlogout.
-- **Multi-init service & package separation**: `packages/` separates common, non-systemd, and init-specific service wrappers (`dinit`, `openrc`, `runit`, `systemd`).
-- **Rust desktop utilities**: Dependency-free tools in `packages/nuroneko-desktop/` (`wallpaper-theme`, `sysinfo`, `media-title`) built from source during installation.
-- **Shell & TUI**: Fish, Starship, Neovim (LazyVim), Tmux (with idempotent plugin setup), Yazi, Btop, Cava, and Fastfetch.
-- **Display manager & theming**: NuroPix SDDM theme, `Shiroko` default cursor, and `7.png` default wallpaper (preserving existing user selections on reinstall).
+- **Modular Hyprland Lua configuration** — separate modules for input, monitors, layout, appearance, keybindings, rules, environment, and startup.
+- **Integrated desktop workflow** — Waybar, Rofi, Mako/SwayNC, Wlogout, clipboard history, screenshots, region OCR, wallpaper selection, and power controls.
+- **Dynamic wallpaper theming** — synchronizes generated colors across Waybar, Mako, and Cava.
+- **Multi-init installer** — detects the distribution and init system, selects package manifests, deploys configurations, and manages supported services.
+- **Rust desktop utilities** — locally built `wallpaper-theme`, `sysinfo`, and `media-title` helpers.
+- **Shell and TUI environment** — Fish, Starship, Kitty, Neovim, Tmux, Yazi, Btop, Cava, and Fastfetch.
 
-## Requirements
+## Platforms
 
-- Arch Linux or Artix Linux with `pacman`
-- `sudo` or `doas` (do not run `./install.sh` as `root`)
-- Base tools: `bash`, `git`, `rust` (`cargo` for building `packages/nuroneko-desktop/`)
-- Optional AUR helper: `paru` or `yay` (falls back to non-root `makepkg -si`)
+| Distribution | Init system | Session integration |
+| :--- | :--- | :--- |
+| Arch Linux | `systemd` | Native `start-hyprland` entry point |
+| Artix Linux | `dinit` | `nuroneko-hyprland-session` |
+| Artix Linux | `OpenRC` | `nuroneko-hyprland-session` |
+| Artix Linux | `runit` | `nuroneko-hyprland-session` |
+
+Other distributions and package managers are not currently supported by the installer.
 
 ## Installation
 
+> [!IMPORTANT]
+> Run the installer as a **regular user**, not as `root`. It uses `sudo` or `doas` only for tasks that require elevated privileges. Back up important data and review the plan before proceeding.
+
 ```bash
-git clone https://github.com/AikoAii/Nuroneko.git
-cd Nuroneko
+git clone https://github.com/AikoAii/nuroneko.git ~/Nuroneko
+cd ~/Nuroneko
+
+# Preview planned actions first
+./install.sh --dry-run
+
+# Start the interactive installer
 ./install.sh
 ```
 
-Options:
+The installer offers full setup, configurations and assets only, or a custom selection of installation stages. See the [Installation Guide](./docs/installation.md) for prerequisites, options, backups, and post-install steps.
 
-```bash
-./install.sh --dry-run          # Simulate without modifying the system
-./install.sh --symlink          # Symlink configs/assets instead of copying
-./install.sh --non-interactive  # Run full setup without prompts
-./install.sh doctor             # Run system and service diagnostics
+## Documentation
+
+| Guide | Contents |
+| :--- | :--- |
+| [Documentation Index](./docs/README.md) | All guides and where to start |
+| [Installation](./docs/installation.md) | Requirements, setup modes, installer flags, backup behavior |
+| [Configuration](./docs/configuration.md) | Change Hyprland, monitor, input, theme, application, and Waybar settings |
+| [Desktop Usage](./docs/usage.md) | Keybindings and common desktop workflows |
+| [Components](./docs/components.md) | Desktop components and bundled Rust utilities |
+| [Dependencies](./docs/dependencies.md) | Package groups, AUR packages, and init-specific dependencies |
+| [Troubleshooting](./docs/troubleshooting.md) | Common problems, diagnostics, and fixes |
+| [Maintenance](./docs/maintenance.md) | Update, backup, development mode, and removal notes |
+| [Architecture](./docs/architecture.md) | Repository layout and installer design |
+| [FAQ](./docs/faq.md) | Common installation and customization questions |
+| [Contributing](./docs/contributing.md) | Development checks and contribution guidelines |
+
+For a quick in-session shortcut reference, press **`SUPER + /`**.
+
+## Project Structure
+
+```text
+Nuroneko/
+├── install.sh       # Main installer
+├── config/          # User application configurations
+├── local/           # Runtime scripts and shared shell library
+├── packages/        # Package manifests and Rust utility source
+├── scripts/         # Installer modules, init adapters, and helpers
+├── system/          # SDDM theme, session files, and system integration
+├── assets/          # Wallpapers and cursor themes
+└── docs/            # Project documentation
 ```
-
-Existing targets in `~/.config/` and `~/.local/` are backed up to `~/.local/share/nuroneko/backups/<timestamp>/` before deployment.
-
-## Troubleshooting
-
-- Run `./install.sh doctor` to check required commands, broken symlinks, and service status.
-- **No audio or brightness control**: Ensure `pipewire`, `pipewire-pulse`, `wireplumber`, and `brightnessctl` are installed and your user is in the `video` group if needed.
-- **D-Bus errors on Artix**: Verify `/usr/local/bin/nuroneko-hyprland-session` is executable and `dbus` is enabled for your init system.
-
-## Known Limitations
-
-- `Arch (systemd)`, `Artix (OpenRC)`, and `Artix (runit)` adapters are syntax-validated and mock-tested; full end-to-end VM testing is still pending.
-- `packages/nuroneko-desktop/` requires `rust` (`cargo` >= 1.82) to compile `wallpaper-theme`, `sysinfo`, and `media-title`.
 
 ## Contributing
 
-Contributions are welcome. Keep changes modular, avoid hardcoded user/hardware paths, and test with `shellcheck`, `bash -n`, `luac -p`, and `./install.sh --dry-run`.
+Issues, bug reports, documentation improvements, and pull requests are welcome. Please keep changes modular, avoid machine-specific paths, and preserve compatibility with the supported init systems. See the [Contributing Guide](./docs/contributing.md).
+
+## Support
+
+[Trakteer](https://trakteer.id/aikoaii) · [Ko-fi](https://ko-fi.com/aikoai)
 
 ## License
 
-MIT License. See [LICENSE](./LICENSE).
+Nuroneko is licensed under the [MIT License](./LICENSE).

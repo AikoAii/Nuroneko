@@ -1,4 +1,4 @@
-function netcheck --description "Check IP and DNS internet connectivity"
+1function netcheck --description "Check IP and DNS internet connectivity"
     if ping -c 1 -W 2 1.1.1.1 >/dev/null 2>&1
         if ping -c 1 -W 2 google.com >/dev/null 2>&1
             echo "Online (IP & DNS OK)"
