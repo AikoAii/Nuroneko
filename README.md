@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/previews/logo.svg" width="260" alt="Nuroneko logo">
+  <img src="assets/previews/logo.svg" width="70%" alt="Nuroneko logo">
 </p>
 
 <h1 align="center">Nuroneko</h1>
