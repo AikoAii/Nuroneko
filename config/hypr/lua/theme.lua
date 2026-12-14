@@ -13,7 +13,7 @@
 
 local theme = {
     cursor = {
-        theme = "Shiroko",
+        theme = "arisu",
         size  = 24,
     },
 

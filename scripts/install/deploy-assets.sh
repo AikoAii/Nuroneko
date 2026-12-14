@@ -47,7 +47,7 @@ deploy_assets() {
         printf '[DRY-RUN] ln -sfn %s %s\n' "$default_wall" "$current_link"
       elif [[ -f "$default_wall" ]]; then
         ln -sfn -- "$default_wall" "$current_link"
-        ok "Default wallpaper set: 7.png"
+        ok "Default wallpaper set: 1.png"
       fi
     else
       info "Existing wallpaper selection preserved: $current_link"
