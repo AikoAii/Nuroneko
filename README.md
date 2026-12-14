@@ -122,7 +122,15 @@ Issues, bug reports, documentation improvements, and pull requests are welcome. 
 
 ## Support
 
-[Trakteer](https://trakteer.id/aikoaii) · [Ko-fi](https://ko-fi.com/aikoai)
+<p align="left">
+  <a href="https://trakteer.id/aikoaii" target="_blank">
+    <img src="https://cdn.trakteer.id/images/embed/trbtn-red-1.png" height="40" alt="Trakteer"/>
+  </a>
+
+  <a href="https://ko-fi.com/aikoai" target="_blank">
+    <img src="https://ko-fi.com/img/githubbutton_sm.svg" height="40" alt="Ko-fi"/>
+  </a>
+</p>
 
 ## License
 
