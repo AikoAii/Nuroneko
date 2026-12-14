@@ -1,0 +1,89 @@
+name: Nuroneko V2 CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-configs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install lint tools
+        run: sudo apt-get update && sudo apt-get install -y shellcheck lua5.4
+
+      - name: Bash & POSIX sh syntax check
+        run: |
+          sh -n system/usr/local/bin/nuroneko-hyprland-session
+          for f in install.sh scripts/*.sh scripts/init/*.sh scripts/install/*.sh \
+                   scripts/helpers/safe-suspend local/lib/nuroneko/common.sh \
+                   local/bin/bar-info local/bin/cavbar.sh local/bin/net-ctl \
+                   local/bin/power-profile local/bin/rofi-menu local/bin/screenshot \
+                   local/bin/sys-level local/bin/toggle-floating local/bin/wallpaper; do
+            bash -n "$f"
+          done
+
+      - name: ShellCheck
+        run: |
+          shellcheck -S warning \
+            system/usr/local/bin/nuroneko-hyprland-session \
+            install.sh \
+            scripts/*.sh \
+            scripts/init/*.sh \
+            scripts/install/*.sh \
+            scripts/helpers/safe-suspend
+
+      - name: Lua syntax check
+        run: |
+          for f in config/hypr/hyprland.lua config/hypr/lua/*.lua; do
+            luac5.4 -p "$f"
+          done
+
+      - name: JSON & JSONC validation
+        run: |
+          python3 - <<'PY'
+          import json, re
+          for path in [
+              "config/swaync/config.json",
+              "config/hypr/.luarc.json",
+              "config/nvim/lazyvim.json",
+              "config/nvim/lazy-lock.json",
+              "config/fastfetch/config.jsonc",
+          ]:
+              text = open(path, encoding="utf-8").read()
+              if path.endswith(".jsonc"):
+                  text = re.sub(r"(?m)^\s*//.*$", "", text)
+              json.loads(text)
+          PY
+
+      - name: Package manifests duplicate check
+        run: |
+          dups=$(grep -vhE '^\s*(#|$)' packages/*.txt packages/init/*.txt | sort | uniq -d || true)
+          test -z "$dups"
+
+      - name: Mock 4-init service adapters
+        run: |
+          for init in systemd dinit openrc runit; do
+            INIT_SYSTEM="$init" bash -c '
+              set -e
+              source scripts/init/common.sh
+              load_init_backend
+              for svc in dbus elogind networkmanager bluetooth sddm; do
+                resolve_service_name "$svc" >/dev/null
+              done
+            '
+          done
+
+  rust-tools:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/nuroneko-desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo check --bins --locked
+      - run: cargo test --workspace --locked
