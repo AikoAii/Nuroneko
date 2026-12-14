@@ -27,12 +27,12 @@ run_priv mkdir -p /usr/share/sddm/themes
 run_priv rm -rf /usr/share/sddm/themes/NuroPix
 run_priv cp -r "$ROOT_DIR/system/usr/share/sddm/themes/NuroPix" /usr/share/sddm/themes/NuroPix
 
-# Global default cursor (Shiroko)
+# Global default cursor (arisu)
 run_priv install -Dm644 "$ROOT_DIR/system/usr/share/icons/default/index.theme" /usr/share/icons/default/index.theme
-if [[ -d "$ROOT_DIR/assets/cursors/Shiroko" ]]; then
+if [[ -d "$ROOT_DIR/assets/cursors/arisu" ]]; then
   run_priv mkdir -p /usr/share/icons
-  run_priv rm -rf /usr/share/icons/Shiroko
-  run_priv cp -r "$ROOT_DIR/assets/cursors/Shiroko" /usr/share/icons/Shiroko
+  run_priv rm -rf /usr/share/icons/arisu
+  run_priv cp -r "$ROOT_DIR/assets/cursors/arisu" /usr/share/icons/arisu
 fi
 
 # Hyprland Wayland session
