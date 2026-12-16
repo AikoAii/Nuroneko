@@ -1,328 +1,196 @@
 --  ██╗   ██╗ █████╗ ██████╗ ██╗ █████╗ ██████╗ ██╗     ███████╗███████╗
 --  ██║   ██║██╔══██╗██╔══██╗██║██╔══██╗██╔══██╗██║     ██╔════╝██╔════╝
 --  ██║   ██║███████║██████╔╝██║███████║██████╔╝██║     █████╗  ███████╗
---  ╚██╗ ██╔╝██╔══██║██╔══██╗██║██╔══██║██╔══██╗██║     ██╔══╝  ╚════██║
+--  ╚██╗ ██╔╝██╔══██║██╔══██╗██║██╔══██╗██╔══██╗██║     ██╔══╝  ╚════██║
 --   ╚████╔╝ ██║  ██║██║  ██║██║██║  ██║██████╔╝███████╗███████╗███████║
---    ╚═══╝  ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝╚═════╝ ╚══════╝╚══════╝╚══════╝
+--    ╚═══╝  ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═══╝ ╚══════╝╚══════╝╚══════╝
 -- --------------------------------------------------------------------------------------------------
+-- =============================================================================
 -- N U R O N E K O  /  V A R I A B L E S
--- Native Hyprland Lua Configuration (Target: Hyprland 0.57.x)
--- --------------------------------------------------------------------------------------------------
+-- Target: Hyprland 0.57.x
+-- =============================================================================
 
 -- =============================================================================
--- ENVIRONMENT
+-- USER OVERRIDES
+-- =============================================================================
+
+local OVERRIDES = {
+	terminal               = nil,
+	terminalScratchpadArgs = nil,
+	fileManager            = nil,
+	menu                   = nil,
+	message                = nil,
+	browser                = nil,
+	editor                 = nil,
+	music                  = nil,
+	video                  = nil,
+}
+
+-- =============================================================================
+-- HELPERS & EXECUTABLE RESOLVER
 -- =============================================================================
 
 local home = os.getenv("HOME") or ""
-local bin  = os.getenv("XDG_BIN_HOME")
+local bin  = os.getenv("XDG_BIN_HOME") or (home ~= "" and (home .. "/.local/bin") or nil)
 
-if not bin or bin == "" then
-    bin = home ~= "" and (home .. "/.local/bin") or nil
-    end
+local search_paths = {}
+if bin then search_paths[#search_paths + 1] = bin end
+	if home ~= "" then
+		search_paths[#search_paths + 1] = home .. "/.local/bin"
+		search_paths[#search_paths + 1] = home .. "/bin"
+		end
+		search_paths[#search_paths + 1] = os.getenv("PATH") or ""
 
-    local script_dirs = {}
+		local FULL_PATH = table.concat(search_paths, ":")
+		local exec_cache = {}
 
-    local function add_dir(path)
-    if not path or path == "" then
-        return
-        end
+		local function shell_quote(value)
+		return "'" .. tostring(value):gsub("'", "'\\''") .. "'"
+		end
 
-        for _, dir in ipairs(script_dirs) do
-            if dir == path then
-                return
-                end
-                end
+		local function find_executable(name)
+		if type(name) ~= "string" or name == "" then
+			return nil
+			end
 
-                script_dirs[#script_dirs + 1] = path
-                end
+			if exec_cache[name] ~= nil then
+				return exec_cache[name] or nil
+				end
 
-                add_dir(bin)
+				local cmd  = "PATH=" .. shell_quote(FULL_PATH) .. " command -v " .. shell_quote(name) .. " 2>/dev/null"
+				local pipe = io.popen(cmd, "r")
+				local path = pipe and pipe:read("*l") or nil
+				if pipe then pipe:close() end
 
-                if home ~= "" then
-                    add_dir(home .. "/.local/bin")
-                    add_dir(home .. "/bin")
-                    end
+					local resolved = (path and path ~= "") and path or nil
+					exec_cache[name] = resolved or false
+					return resolved
+					end
 
-                    -- =============================================================================
-                    -- EXECUTABLE RESOLVER (WITH CACHE)
-                    -- =============================================================================
+					local function pick_app(candidates, custom)
+					local list = (type(custom) == "string" and custom ~= "") and { custom } or candidates
 
-                    local exec_cache = {}
+					for _, candidate in ipairs(list) do
+						local bin_name, args = candidate:match("^(%S+)(.*)$")
+						local path = bin_name and find_executable(bin_name)
+						if path then
+							return shell_quote(path) .. args, bin_name
+							end
+							end
 
-                    local function shell_quote(value)
-                    return "'" .. value:gsub("'", "'\\''") .. "'"
-                    end
+							local fallback = list[1]
+							return fallback, fallback and fallback:match("^(%S+)")
+							end
 
-                    local function is_executable(path)
-                    local command = "test -f "
-                    .. shell_quote(path)
-                    .. " && test -x "
-                    .. shell_quote(path)
-                    .. " && printf 1"
+							local function local_script(name, ...)
+							local target = shell_quote(find_executable(name) or name)
+							local args = { target }
 
-                    local pipe = io.popen(command, "r")
-                    if not pipe then
-                        return false
-                        end
+							for i = 1, select("#", ...) do
+								local arg = select(i, ...)
+								if arg ~= nil then
+									args[#args + 1] = shell_quote(arg)
+									end
+									end
 
-                        local result = pipe:read("*a")
-                        pipe:close()
+									return table.concat(args, " ")
+									end
 
-                        return result == "1"
-                        end
+									-- =============================================================================
+									-- TERMINAL & CLI TOOLS
+									-- =============================================================================
 
-                        local function command_path(name)
-                        local command = "command -v " .. shell_quote(name) .. " 2>/dev/null"
-                        local pipe    = io.popen(command, "r")
+									local terminal, terminal_name = pick_app({ "kitty", "foot", "alacritty", "xterm" }, OVERRIDES.terminal)
+									terminal = terminal or "kitty"
 
-                        if not pipe then
-                            return nil
-                            end
+									local scratchpad_flags = {
+										kitty     = "--class scratchpad",
+										foot      = "--app-id=scratchpad",
+										alacritty = "--class scratchpad",
+										xterm     = "-class scratchpad",
+									}
 
-                            local path = pipe:read("*l")
-                            pipe:close()
+									local scratchpad_arg      = OVERRIDES.terminalScratchpadArgs or scratchpad_flags[terminal_name] or ""
+									local terminal_runner     = terminal .. " -e"
+									local terminal_scratchpad = scratchpad_arg ~= "" and (terminal .. " " .. scratchpad_arg) or terminal
 
-                            return path and path ~= "" and path or nil
-                            end
+									local file_cli       = pick_app({ "yazi", "lf", "ranger" })
+									local system_monitor = pick_app({ "btop", "htop", "top" })
 
-                            local function find_executable(name)
-                            if not name or name == "" then
-                                return nil
-                                end
+									-- =============================================================================
+									-- LOCK & SUSPEND
+									-- =============================================================================
 
-                                if exec_cache[name] ~= nil then
-                                    return exec_cache[name] or nil
-                                    end
+									local lock_path = find_executable("hyprlock") or find_executable("swaylock")
+									local lock      = lock_path and shell_quote(lock_path) or "hyprlock"
+									local suspend_script
 
-                                    -- Explicit path
-                                    if name:find("/", 1, true) then
-                                        local ok = is_executable(name)
-                                        exec_cache[name] = ok and name or false
-                                        return ok and name or nil
-                                        end
+									if lock_path then
+										local lock_proc = shell_quote(lock_path:match("([^/]+)$") or lock_path)
+										local lock_exec = shell_quote(lock_path)
+										suspend_script = table.concat({
+											"pgrep -x " .. lock_proc .. " >/dev/null || " .. lock_exec .. " >/dev/null 2>&1 &",
+											"sleep 0.5",
+											"pgrep -x " .. lock_proc .. " >/dev/null || { echo 'Nuroneko: locker failed; suspend cancelled.' >&2; exit 1; }",
+											"loginctl suspend",
+										}, "\n")
+										else
+											suspend_script = "echo 'Nuroneko: no supported screen locker found.' >&2; exit 127"
+											end
 
-                                        -- User scripts and custom binaries
-                                        for _, dir in ipairs(script_dirs) do
-                                            local path = dir .. "/" .. name
-                                            if is_executable(path) then
-                                                exec_cache[name] = path
-                                                return path
-                                                end
-                                                end
+											-- =============================================================================
+											-- EXPORTED VARIABLES
+											-- =============================================================================
 
-                                                -- System PATH
-                                                local resolved = command_path(name)
-                                                exec_cache[name] = resolved or false
-                                                return resolved
-                                                end
+											return {
+												-- Core
+												mod = "SUPER",
+												bin = bin,
 
-                                                -- =============================================================================
-                                                -- APPLICATION RESOLVER
-                                                -- =============================================================================
+												-- Terminal
+												terminal           = terminal,
+												terminalRunner     = terminal_runner,
+												terminalFm         = terminal_runner .. " " .. file_cli,
+												terminalScratchpad = terminal_scratchpad,
 
-                                                local function pick_app(candidates)
-                                                for _, candidate in ipairs(candidates) do
-                                                    local executable = candidate:match("^(%S+)")
-                                                    local path       = find_executable(executable)
+												-- Desktop Applications
+												fileManager   = pick_app({ "nemo", "thunar", "nautilus", "dolphin", "pcmanfm" }, OVERRIDES.fileManager),
+												menu          = pick_app({ "rofi -show drun", "fuzzel", "wofi --show drun" }, OVERRIDES.menu),
+												browser       = pick_app({ "zen-browser", "firefox", "librewolf", "brave", "chromium" }, OVERRIDES.browser),
+												editor        = pick_app({ "zeditor", "code", "codium" }, OVERRIDES.editor),
+												message       = pick_app({ "serein.AppImage", "vesktop", "zapfast" }, OVERRIDES.message),
+												notes         = pick_app({ "obsidian", "logseq" }),
+												calculator    = pick_app({ "qalculate-qt", "qalculate-gtk", "gnome-calculator", "kcalc" }),
+												systemMonitor = terminal_runner .. " " .. system_monitor,
 
-                                                    if path then
-                                                        return path .. candidate:sub(#executable + 1)
-                                                        end
-                                                        end
+												-- Media & System Utilities
+												music     = pick_app({ "ytm-rs", "spotify", "amberol", "vlc" }, OVERRIDES.music),
+												video     = pick_app({ "mpv", "celluloid", "vlc" }, OVERRIDES.video),
+												image     = pick_app({ "imv", "loupe", "feh" }),
+												archive   = pick_app({ "file-roller", "ark", "xarchiver" }),
+												audio     = pick_app({ "pwvucontrol", "pavucontrol" }),
+												wifi      = pick_app({ "nm-connection-editor" }),
+												bluetooth = pick_app({ "blueman-manager" }),
+												record    = pick_app({ "wf-recorder", "wl-screenrec" }),
 
-                                                        return candidates[1]
-                                                        end
+												-- Session & Power
+												lock      = lock,
+												logout    = "hyprctl dispatch exit",
+												shutdown  = "loginctl poweroff",
+												reboot    = "loginctl reboot",
+												suspend   = "sh -c " .. shell_quote(suspend_script),
+												powermenu = pick_app({ "wlogout -b 3 -c 16 -r 16 -T 240 -B 240 -L 420 -R 420" }),
 
-                                                        local function local_script(name, args)
-                                                        local target = find_executable(name) or name
-
-                                                        if args and args ~= "" then
-                                                            return target .. " " .. args
-                                                            end
-
-                                                            return target
-                                                            end
-
-                                                            -- =============================================================================
-                                                            -- USER OVERRIDES
-                                                            -- =============================================================================
-
-                                                            local OVERRIDES = {
-                                                                terminal    = nil,
-                                                                fileManager = nil,
-                                                                menu        = nil,
-                                                                message     = nil,
-                                                                browser     = nil,
-                                                                editor      = nil,
-                                                            }
-
-                                                            local function override(name)
-                                                            local value = OVERRIDES[name]
-                                                            if type(value) == "string" and value ~= "" then
-                                                                return value
-                                                                end
-                                                                return nil
-                                                                end
-
-                                                                -- =============================================================================
-                                                                -- RESOLVED APPLICATIONS
-                                                                -- =============================================================================
-
-                                                                local terminal = override("terminal") or pick_app({
-                                                                    "kitty",
-                                                                    "foot",
-                                                                    "alacritty",
-                                                                    "xterm",
-                                                                })
-
-                                                                local editor_cli = pick_app({
-                                                                    "nvim",
-                                                                    "vim",
-                                                                    "nano",
-                                                                })
-
-                                                                local file_cli = pick_app({
-                                                                    "yazi",
-                                                                    "lf",
-                                                                    "ranger",
-                                                                })
-
-                                                                local system_monitor = pick_app({
-                                                                    "btop",
-                                                                    "htop",
-                                                                    "top",
-                                                                })
-
-                                                                local file_manager = override("fileManager") or pick_app({
-                                                                    "nemo",
-                                                                    "thunar",
-                                                                    "nautilus",
-                                                                    "dolphin",
-                                                                    "pcmanfm",
-                                                                })
-
-                                                                local menu = override("menu") or pick_app({
-                                                                    "rofi -show drun",
-                                                                    "fuzzel",
-                                                                    "wofi --show drun",
-                                                                })
-
-                                                                local lock = pick_app({
-                                                                    "hyprlock",
-                                                                    "swaylock",
-                                                                })
-
-                                                                local lock_bin = lock:match("^(%S+)") or "hyprlock"
-
-                                                                -- =============================================================================
-                                                                -- EXPORTED VARIABLES
-                                                                -- =============================================================================
-
-                                                                local variables = {
-                                                                    -- Core
-                                                                    mod            = "SUPER",
-                                                                    bin            = bin,
-
-                                                                    -- Terminal
-                                                                    terminal       = terminal,
-                                                                    terminalRunner = terminal .. " -e",
-                                                                    terminalFm     = terminal .. " -e " .. file_cli,
-
-                                                                    -- Applications
-                                                                    fileManager    = file_manager,
-                                                                    menu           = menu,
-                                                                    browser        = override("browser") or pick_app({
-                                                                        "zen-browser",
-                                                                        "zen",
-                                                                        "firefox",
-                                                                        "librewolf",
-                                                                        "brave",
-                                                                        "chromium",
-                                                                    }),
-                                                                    editor         = override("editor") or pick_app({
-                                                                        "zeditor",
-                                                                        "zed",
-                                                                        "code",
-                                                                        "codium",
-                                                                    }),
-                                                                    editorCli      = editor_cli,
-
-                                                                    -- Session and power
-                                                                    lock           = lock,
-                                                                    logout         = "hyprctl dispatch exit",
-                                                                    shutdown       = "loginctl poweroff",
-                                                                    reboot         = "loginctl reboot",
-                                                                    suspend        = "sh -c 'pgrep -x " .. lock_bin .. " >/dev/null || " .. lock .. " & sleep 0.5 && loginctl suspend'",
-                                                                    powermenu      = pick_app({
-                                                                        "wlogout -b 3 -c 16 -r 16 -T 240 -B 240 -L 420 -R 420",
-                                                                    }),
-                                                                    powerProfile   = local_script("power-profile"),
-
-                                                                    -- Media and utilities
-                                                                    music          = pick_app({
-                                                                        "spotify",
-                                                                        "amberol",
-                                                                        "vlc",
-                                                                    }),
-                                                                    message        = override("message") or pick_app({
-                                                                        "serein.AppImage",
-                                                                        "vesktop",
-                                                                        "zapfast",
-                                                                    }),
-                                                                    video          = pick_app({
-                                                                        "mpv",
-                                                                        "celluloid",
-                                                                        "vlc",
-                                                                    }),
-                                                                    image          = pick_app({
-                                                                        "imv",
-                                                                        "loupe",
-                                                                        "feh",
-                                                                    }),
-                                                                    archive        = pick_app({
-                                                                        "file-roller",
-                                                                        "ark",
-                                                                        "xarchiver",
-                                                                    }),
-                                                                    calculator     = pick_app({
-                                                                        "qalculate-qt",
-                                                                        "qalculate-gtk",
-                                                                        "gnome-calculator",
-                                                                        "kcalc",
-                                                                    }),
-                                                                    notes          = pick_app({
-                                                                        "obsidian",
-                                                                        "logseq",
-                                                                    }),
-                                                                    systemMonitor  = terminal .. " -e " .. system_monitor,
-
-                                                                    -- Custom scripts
-                                                                    keybinds       = local_script("rofi-menu", "keybinds"),
-                                                                    rofimoji       = local_script("rofi-menu", "emoji"),
-                                                                    quickMenu      = local_script("rofi-menu", "menu"),
-                                                                    toggleFloating = local_script("toggle-floating"),
-                                                                    screenshot     = local_script("screenshot"),
-                                                                    clipboard      = local_script("rofi-menu", "clip"),
-                                                                    clipboardcl    = local_script("rofi-menu", "clip-clear"),
-                                                                    wallpaper      = local_script("wallpaper"),
-                                                                    sysLevel       = local_script("sys-level"),
-                                                                    dndToggle      = local_script("bar-info", "dnd toggle"),
-                                                                    dndPanel       = local_script("bar-info", "dnd panel"),
-                                                                    dndDismiss     = "sh -c 'if pgrep -x mako >/dev/null; then makoctl dismiss -a; elif pgrep -x swaync >/dev/null; then swaync-client -C; fi'",
-
-                                                                    -- Network
-                                                                    wifi           = pick_app({
-                                                                        "nm-connection-editor",
-                                                                    }),
-                                                                    bluetooth      = pick_app({
-                                                                        "blueman-manager",
-                                                                    }),
-
-                                                                    -- Screen recording
-                                                                    record         = pick_app({
-                                                                        "wf-recorder",
-                                                                        "wl-screenrec",
-                                                                    }),
-                                                                }
-
-                                                                return variables
+												-- Custom Scripts
+												keybinds    = local_script("rofi-menu", "keybinds"),
+												rofimoji    = local_script("rofi-menu", "emoji"),
+												quickMenu   = local_script("rofi-menu", "menu"),
+												clipboard   = local_script("rofi-menu", "clip"),
+												clipboardcl = local_script("rofi-menu", "clip-clear"),
+												screenshot  = local_script("screenshot"),
+												wallpaper   = local_script("wallpaper"),
+												sysLevel    = local_script("sys-level"),
+												dndToggle   = local_script("bar-info", "dnd", "toggle"),
+												dndPanel    = local_script("bar-info", "dnd", "panel"),
+												dndDismiss  = "sh -c 'if pgrep -x mako >/dev/null; then makoctl dismiss -a; elif pgrep -x swaync >/dev/null; then swaync-client -C; fi'",
+											}
