@@ -72,7 +72,7 @@ Other distributions and package managers are not currently supported by the inst
 > Run the installer as a **regular user**, not as `root`. It uses `sudo` or `doas` only for tasks that require elevated privileges. Back up important data and review the plan before proceeding.
 
 ```bash
-git clone https://github.com/AikoAii/nuroneko.git ~/Nuroneko
+git clone --depth 1 https://github.com/AikoAii/nuroneko.git ~/Nuroneko
 cd ~/Nuroneko
 
 # Preview planned actions first
