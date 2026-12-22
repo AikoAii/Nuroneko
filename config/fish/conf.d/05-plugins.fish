@@ -1,5 +1,5 @@
 if status is-interactive
-    # 1. fzf.fish: Sertakan file tersembunyi (dotfiles) tapi abaikan folder .git
+    # 1. fzf.fish: include hidden files (dotfiles) but ignore .git directory
     set -gx fzf_fd_opts --hidden --follow --exclude .git
 
     # 2. done: suppress notifications for interactive editors/TUIs

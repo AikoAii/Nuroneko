@@ -1,4 +1,4 @@
-# --- NAVIGASI CEPAT (Sisanya pakai zoxide: 'z namafolder') ---
+# --- QUICK NAVIGATION (use zoxide for everything else: 'z dirname') ---
 abbr -a .. 'cd ..'
 abbr -a ... 'cd ../..'
 abbr -a prev 'cd -'

@@ -6,5 +6,5 @@ pwvucontrol
 
 hyprshade
 ripdrag
-pokemon-colorscripts-git
+krabby-bin
 zen-browser-bin

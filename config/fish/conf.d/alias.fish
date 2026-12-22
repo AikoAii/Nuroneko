@@ -5,6 +5,7 @@ alias la="eza -lah --icons --git --group-directories-first"
 alias lt="eza --tree --level=2 --icons"
 alias b="bat"
 alias mk="mkdir -pv"
+alias nurofetch="fastfetch"
 
 # --- SYSTEM & MONITORING ---
 alias cl="clear"
