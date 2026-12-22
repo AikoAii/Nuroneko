@@ -37,3 +37,15 @@ rules = [
     { mime = "{audio,video}/*", use = [ "play", "open" ] },
     { mime = "*", use = [ "open" ] }
 ]
+
+[[plugin.prepend_fetchers]]
+id    = "git"
+url   = "*"
+run   = "git"
+group = "git"
+
+[[plugin.prepend_fetchers]]
+id    = "git"
+url   = "*/"
+run   = "git"
+group = "git"

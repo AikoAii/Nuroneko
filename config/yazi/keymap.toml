@@ -33,7 +33,7 @@ desc = "Open new Kitty window in current directory"
 
 [[mgr.prepend_keymap]]
 on   = [ "e" ]
-run  = 'shell --block "$EDITOR \"$@\""'
+run  = 'shell --block "${EDITOR:-nvim} \"$@\""'
 desc = "Open selected file in Neovim"
 
 [[mgr.prepend_keymap]]
@@ -46,3 +46,30 @@ desc = "Drag and drop selected files with ripdrag"
 on   = [ "Y" ]
 run  = 'shell "wl-copy < \"$1\""'
 desc = "Copy file content to Wayland clipboard"
+
+# --- TOGGLE PANE ---
+[[mgr.prepend_keymap]]
+on   = [ "<A-p>" ]
+run  = "plugin toggle-pane max-preview"
+desc = "Maximize or restore the preview pane"
+
+[[mgr.prepend_keymap]]
+on   = [ "<A-h>" ]
+run  = "plugin toggle-pane min-preview"
+desc = "Show or hide the preview pane"
+
+[[mgr.prepend_keymap]]
+on   = [ "<A-r>" ]
+run  = "plugin toggle-pane reset"
+desc = "Reset pane ratios"
+
+# --- FILTER & JUMP ---
+[[mgr.prepend_keymap]]
+on   = [ "F" ]
+run  = "plugin smart-filter"
+desc = "Smart filter"
+
+[[mgr.prepend_keymap]]
+on   = [ "f" ]
+run  = "plugin jump-to-char"
+desc = "Jump to char"
