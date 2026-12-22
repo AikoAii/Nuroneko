@@ -1,26 +1,39 @@
+# Nuroneko - Starship Prompt Configuration
+# File     : ~/.config/starship.toml
+# Palette  : Catppuccin Mocha (inline, self-contained)
+# Font     : JetBrainsMono Nerd Font (Nerd Font v3 icons)
+# Notes    : Two-line pill layout. Contextual and toolchain pills stay hidden
+#            until triggered so idle prompts remain minimal.
+#
+# Quick tweaks:
+#   - Hardcode username : change `[$user]` in [username] to `[Nuy]`
+#   - Artix-only 0ms OS : disable [custom.os], set [os] disabled = false with
+#                         format = "[](fg:pink)[ ](bold bg:pink fg:base)"
+#   - Fill divider line : change [fill] symbol to "─" or "·" and add style = "fg:surface1"
+#   - Time without day  : change [time] `time_format` from `"%a %H:%M"` to `"%H:%M"`
+#   - Narrow split panes: set `disabled = true` on [package] or [time]
+
 "$schema" = "https://starship.rs/config-schema.json"
 
-# ------------------------------------------------------------------------------
-# 1. GLOBAL SETTINGS
-# ------------------------------------------------------------------------------
+# 1. Global Settings
 add_newline = true
 scan_timeout = 40
-command_timeout = 300
+command_timeout = 500
 follow_symlinks = true
 palette = "catppuccin_mocha"
 
-# ------------------------------------------------------------------------------
-# 2. PROMPT LAYOUT
-# ------------------------------------------------------------------------------
+# 2. Prompt Layout
 format = """\
 [╭─](bold lavender)\
-$os\
+${custom.os}\
 $username\
 $hostname\
+$container\
 $directory\
 $git_branch\
-$git_status\
+$git_commit\
 $git_state\
+$git_status\
 ${custom.git_user}\
 $fill\
 $c\
@@ -40,15 +53,15 @@ $package\
 $docker_context\
 $nix_shell\
 $direnv\
+$sudo\
+$memory_usage\
 $jobs\
 $status\
 $cmd_duration\
 $time
 [╰─](bold lavender) $character"""
 
-# ------------------------------------------------------------------------------
-# 3. LAYOUT HELPERS & CHARACTER
-# ------------------------------------------------------------------------------
+# 3. Layout Helpers & Prompt Character
 [fill]
 symbol = " "
 
@@ -60,22 +73,26 @@ vimcmd_replace_one_symbol = "[󰍟](bold peach)"
 vimcmd_replace_symbol = "[󰍟](bold red)"
 vimcmd_visual_symbol = "[󰍟](bold yellow)"
 
-# ------------------------------------------------------------------------------
-# 4. LEFT SIDE — ORIGINAL COLORFUL PILLS (OS + USERNAME CAPSULE)
-# ------------------------------------------------------------------------------
+# 4. Left Side - Identity, Context & Git
+# Built-in [os] is disabled in favor of [custom.os] so the distro glyph always
+# renders reliably and joins seamlessly with [username] in one pink capsule.
 [os]
-disabled = false
-format = "[](fg:pink)[$symbol](bold bg:pink fg:base)"
+disabled = true
 
-[os.symbols]
-Artix = " "
-Arch = " "
-Linux = " "
+[custom.os]
+disabled = false
+when = true
+shell = ["sh", "-c"]
+use_stdin = false
+command = 'id=; [ -r /etc/os-release ] && . /etc/os-release && id="${ID:-}"; case "$id" in artix) printf "";; arch) printf "";; debian) printf "";; ubuntu) printf "";; fedora) printf "";; opensuse*) printf "";; nixos) printf "";; alpine) printf "";; manjaro) printf "";; *) printf "";; esac'
+format = "[](fg:pink)[$output ](bold bg:pink fg:base)"
 
 [username]
 disabled = false
 show_always = true
-format = "[$user](bold bg:pink fg:base)[](fg:pink) "
+style_user = "bold bg:pink fg:base"
+style_root = "bold bg:pink fg:base underline"
+format = "[$user]($style)[](fg:pink) "
 
 [hostname]
 disabled = false
@@ -83,24 +100,49 @@ ssh_only = true
 ssh_symbol = "󰣀 "
 format = "[](fg:sky)[$ssh_symbol$hostname](bg:sky fg:base)[](fg:sky) "
 
+[container]
+disabled = false
+symbol = ""
+format = "[](fg:sapphire)[$symbol $name](bg:sapphire fg:base)[](fg:sapphire) "
+
 [directory]
 disabled = false
 truncation_length = 3
 truncate_to_repo = true
 home_symbol = "~"
 read_only = " "
-format = "[](fg:surface0)[ $path](bg:surface0 fg:text)[$read_only](bg:surface0 fg:red)[](fg:surface0) "
+format = "[](fg:surface0)[  $path](bg:surface0 fg:text)[$read_only](bg:surface0 fg:red)[](fg:surface0) "
 
 [directory.substitutions]
 "Documents" = "󰈙 Docs"
 "Downloads" = " Downloads"
+"Pictures" = "󰉏 Pics"
 ".config" = " config"
 
+# `only_attached = true` hides `HEAD` while detached so [git_commit] owns that pill.
 [git_branch]
 disabled = false
+only_attached = true
 truncation_length = 24
 truncation_symbol = "…"
 format = "[](fg:mauve)[ $branch](bg:mauve fg:base)[](fg:mauve) "
+
+[git_commit]
+disabled = false
+commit_hash_length = 7
+only_detached = true
+tag_disabled = false
+tag_symbol = " 󰓹 "
+format = "[](fg:yellow)[ $hash$tag](bg:yellow fg:base)[](fg:yellow) "
+
+[git_state]
+disabled = false
+rebase = "REBASING"
+merge = "MERGING"
+revert = "REVERTING"
+cherry_pick = "CHERRY-PICKING"
+bisect = "BISECTING"
+format = "[](fg:peach)[󰊢 $state](bg:peach fg:base)([ $progress_current/$progress_total](bg:peach fg:base))[](fg:peach) "
 
 [git_status]
 disabled = false
@@ -116,101 +158,102 @@ staged = "+"
 renamed = "»"
 deleted = "✘"
 
-[git_state]
-disabled = false
-rebase = "REBASING"
-merge = "MERGING"
-revert = "REVERTING"
-cherry_pick = "CHERRY-PICKING"
-bisect = "BISECTING"
-format = "[](fg:peach)[󰊢 $state($progress_current/$progress_total)](bg:peach fg:base)[](fg:peach) "
-
+# `require_repo = true` reuses Starship's internal repo check instead of spawning git rev-parse.
 [custom.git_user]
 disabled = false
+require_repo = true
+when = true
 shell = ["sh", "-c"]
 use_stdin = false
-when = "git rev-parse --is-inside-work-tree >/dev/null 2>&1"
-command = "git config user.name"
-format = "[](fg:rosewater)[ $output](bg:rosewater fg:base)[](fg:rosewater) "
+command = "git config --get user.name"
+format = "([](fg:rosewater)[ $output](bg:rosewater fg:base)[](fg:rosewater) )"
 
-# ------------------------------------------------------------------------------
-# 5. RIGHT SIDE — ALL 17 DEVELOPMENT TOOLCHAINS (SOLID PASTEL PILLS)
-# ------------------------------------------------------------------------------
+# 5. Right Side - Development Toolchains (17 Modules)
+# Version/detail spaces are wrapped in outer conditionals so missing binaries never leave blank padding.
 [c]
 disabled = false
 detect_extensions = ["c"]
-format = "[](fg:sky)[ $version](bg:sky fg:base)[](fg:sky) "
+format = "[](fg:sky)[](bg:sky fg:base)([ $version](bg:sky fg:base))[](fg:sky) "
 
 [cpp]
 disabled = false
 detect_extensions = ["cpp", "hpp", "cc", "cxx", "c++", "hh", "hxx", "h++", "tcc"]
-format = "[](fg:sapphire)[ $version](bg:sapphire fg:base)[](fg:sapphire) "
+format = "[](fg:sapphire)[](bg:sapphire fg:base)([ $version](bg:sapphire fg:base))[](fg:sapphire) "
 
 [cmake]
 disabled = false
-format = "[](fg:blue)[ $version](bg:blue fg:base)[](fg:blue) "
+format = "[](fg:blue)[](bg:blue fg:base)([ $version](bg:blue fg:base))[](fg:blue) "
 
 [rust]
 disabled = false
-format = "[](fg:peach)[ $version](bg:peach fg:base)[](fg:peach) "
+format = "[](fg:peach)[](bg:peach fg:base)([ $version](bg:peach fg:base))[](fg:peach) "
 
 [golang]
 disabled = false
-format = "[](fg:sky)[ $version](bg:sky fg:base)[](fg:sky) "
+format = "[](fg:sky)[](bg:sky fg:base)([ $version](bg:sky fg:base))[](fg:sky) "
 
 [zig]
 disabled = false
-format = "[](fg:yellow)[ $version](bg:yellow fg:base)[](fg:yellow) "
+format = "[](fg:yellow)[](bg:yellow fg:base)([ $version](bg:yellow fg:base))[](fg:yellow) "
 
 [python]
 disabled = false
-format = "[](fg:yellow)[ ${pyenv_prefix}${version}( \\($virtualenv\\))](bg:yellow fg:base)[](fg:yellow) "
+format = "[](fg:yellow)[](bg:yellow fg:base)([ ${pyenv_prefix}${version}](bg:yellow fg:base))([ \\($virtualenv\\)](bg:yellow fg:base))[](fg:yellow) "
 
 [conda]
 disabled = false
 ignore_base = true
-format = "[](fg:green)[ $environment](bg:green fg:base)[](fg:green) "
+format = "[](fg:green)[](bg:green fg:base)([ $environment](bg:green fg:base))[](fg:green) "
 
 [nodejs]
 disabled = false
-format = "[](fg:green)[ $version](bg:green fg:base)[](fg:green) "
+format = "[](fg:green)[](bg:green fg:base)([ $version](bg:green fg:base))[](fg:green) "
 
 [bun]
 disabled = false
-format = "[](fg:rosewater)[ $version](bg:rosewater fg:base)[](fg:rosewater) "
+format = "[](fg:rosewater)[](bg:rosewater fg:base)([ $version](bg:rosewater fg:base))[](fg:rosewater) "
 
 [java]
 disabled = false
-format = "[](fg:maroon)[ $version](bg:maroon fg:base)[](fg:maroon) "
+format = "[](fg:maroon)[](bg:maroon fg:base)([ $version](bg:maroon fg:base))[](fg:maroon) "
 
 [lua]
 disabled = false
-format = "[](fg:blue)[ $version](bg:blue fg:base)[](fg:blue) "
+format = "[](fg:blue)[](bg:blue fg:base)([ $version](bg:blue fg:base))[](fg:blue) "
 
 [php]
 disabled = false
-format = "[](fg:mauve)[ $version](bg:mauve fg:base)[](fg:mauve) "
+format = "[](fg:mauve)[](bg:mauve fg:base)([ $version](bg:mauve fg:base))[](fg:mauve) "
 
 [package]
 disabled = false
-format = "[](fg:pink)[󰏗 $version](bg:pink fg:base)[](fg:pink) "
+format = "[](fg:pink)[󰏗](bg:pink fg:base)([ $version](bg:pink fg:base))[](fg:pink) "
 
 [docker_context]
 disabled = false
-format = "[](fg:teal)[ $context](bg:teal fg:base)[](fg:teal) "
+format = "[](fg:teal)[](bg:teal fg:base)([ $context](bg:teal fg:base))[](fg:teal) "
 
 [nix_shell]
 disabled = false
-format = "[](fg:sapphire)[ $state( \\($name\\))](bg:sapphire fg:base)[](fg:sapphire) "
+format = "[](fg:sapphire)[](bg:sapphire fg:base)([ $state](bg:sapphire fg:base))([ \\($name\\)](bg:sapphire fg:base))[](fg:sapphire) "
 
 [direnv]
 disabled = false
 symbol = "󱁿"
-format = "[](fg:teal)[$symbol $loaded/$allowed](bg:teal fg:base)[](fg:teal) "
+format = "[](fg:teal)[$symbol](bg:teal fg:base)([ $loaded/$allowed](bg:teal fg:base))[](fg:teal) "
 
-# ------------------------------------------------------------------------------
-# 6. DIAGNOSTICS & SESSION INFO
-# ------------------------------------------------------------------------------
+# 6. Diagnostics, Alerts & Session Info
+[sudo]
+disabled = false
+symbol = "󰌋"
+format = "[](fg:flamingo)[$symbol sudo](bg:flamingo fg:base)[](fg:flamingo) "
+
+[memory_usage]
+disabled = false
+threshold = 80
+symbol = "󰍛"
+format = "[](fg:maroon)[$symbol ${ram_pct}](bg:maroon fg:base)[](fg:maroon) "
+
 [jobs]
 disabled = false
 symbol = "✦"
@@ -234,14 +277,13 @@ min_time = 500
 show_milliseconds = true
 format = "[](fg:peach)[ $duration](bg:peach fg:base)[](fg:peach) "
 
+# No trailing space so the clock sits flush against the right edge.
 [time]
 disabled = false
-time_format = "%H:%M"
+time_format = "%a %H:%M"
 format = "[](fg:lavender)[󱑈 $time](bg:lavender fg:base)[](fg:lavender)"
 
-# ------------------------------------------------------------------------------
-# 7. COLOR PALETTE — CATPPUCCIN MOCHA
-# ------------------------------------------------------------------------------
+# 7. Palette - Catppuccin Mocha
 [palettes.catppuccin_mocha]
 rosewater = "#f5e0dc"
 flamingo = "#f2cdcd"

@@ -1,5 +1,4 @@
-/* Nuroneko Waybar */
-
+/* Dynamic wallpaper palette */
 @import "themes/nuroneko-dynamic.css";
 
 /* 00. Color tokens */
@@ -7,33 +6,40 @@
 @define-color subtext         #A9BDB7;
 @define-color muted           #718780;
 
-@define-color highlight       rgba(255, 255, 255, 0.05);
-@define-color highlight-tile  rgba(255, 255, 255, 0.025);
-@define-color highlight-hi    rgba(255, 255, 255, 0.18);
-@define-color press-shadow    rgba(0, 0, 0, 0.18);
+@define-color highlight       rgba(255, 255, 255, 0.08);
+@define-color highlight-tile  rgba(255, 255, 255, 0.04);
+@define-color highlight-hi    rgba(255, 255, 255, 0.24);
+@define-color press-shadow    rgba(0, 0, 0, 0.26);
+@define-color island-shadow   rgba(0, 0, 0, 0.24);
+@define-color tile-shadow     rgba(0, 0, 0, 0.16);
 
-@define-color border-subtle   rgba(163, 207, 195, 0.12);
-@define-color border-tile     rgba(163, 207, 195, 0.09);
-@define-color border-seam     rgba(163, 207, 195, 0.18);
-@define-color border-hover    alpha(@nr-primary, 0.36);
-@define-color primary-border  alpha(@nr-primary, 0.38);
-@define-color primary-press   alpha(@nr-primary, 0.24);
+@define-color border-subtle   rgba(163, 207, 195, 0.14);
+@define-color border-tile     rgba(163, 207, 195, 0.10);
+@define-color border-seam     rgba(163, 207, 195, 0.20);
+@define-color border-hover    alpha(@nr-primary, 0.42);
+@define-color primary-border  alpha(@nr-primary, 0.40);
+@define-color primary-press   alpha(@nr-primary, 0.26);
+@define-color primary-glow    alpha(@nr-primary, 0.26);
+@define-color primary-glow-hi alpha(@nr-primary, 0.38);
 
 @define-color green           #9ED496;
-@define-color green-soft      rgba(158, 212, 150, 0.14);
-@define-color green-press     rgba(158, 212, 150, 0.24);
-@define-color green-border    rgba(158, 212, 150, 0.34);
+@define-color green-soft      rgba(158, 212, 150, 0.16);
+@define-color green-press     rgba(158, 212, 150, 0.26);
+@define-color green-border    rgba(158, 212, 150, 0.38);
+@define-color green-glow      rgba(158, 212, 150, 0.20);
 
 @define-color warning         #E5B567;
-@define-color warning-soft    rgba(229, 181, 103, 0.15);
-@define-color warning-press   rgba(229, 181, 103, 0.25);
-@define-color warning-border  rgba(229, 181, 103, 0.36);
+@define-color warning-soft    rgba(229, 181, 103, 0.16);
+@define-color warning-press   rgba(229, 181, 103, 0.26);
+@define-color warning-border  rgba(229, 181, 103, 0.40);
+@define-color warning-glow    rgba(229, 181, 103, 0.22);
 @define-color on-warning      #2B2111;
 
 @define-color critical        #EB7D78;
-@define-color critical-soft   rgba(235, 125, 120, 0.16);
-@define-color critical-press  rgba(235, 125, 120, 0.26);
-@define-color critical-border rgba(235, 125, 120, 0.38);
+@define-color critical-soft   rgba(235, 125, 120, 0.17);
+@define-color critical-press  rgba(235, 125, 120, 0.28);
+@define-color critical-border rgba(235, 125, 120, 0.42);
+@define-color critical-glow   rgba(235, 125, 120, 0.24);
 @define-color on-critical     #2D1412;
 
 /* 01. Base, tooltips, and menus */
@@ -47,11 +53,6 @@
   font-size: 12px;
   font-weight: 500;
   min-height: 0;
-  transition:
-  background-color 150ms cubic-bezier(0.25, 0.8, 0.25, 1),
-  color 150ms cubic-bezier(0.25, 0.8, 0.25, 1),
-  border-color 150ms cubic-bezier(0.25, 0.8, 0.25, 1),
-  opacity 160ms ease;
 }
 
 window#waybar {
@@ -65,20 +66,82 @@ tooltip,
 tooltip decoration,
 menu {
   background-color: @nr-tooltip-bg;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.0) 45%);
   color: @fg;
   border: 1px solid @border-hover;
-  border-radius: 12px;
+  border-radius: 13px;
+  box-shadow: inset 0 1px 0 @highlight;
 }
 
-tooltip decoration { border: none; }
-tooltip label { padding: 9px 13px; }
-menu { border-radius: 11px; padding: 5px; }
+tooltip decoration {
+  border: none;
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+tooltip label { padding: 10px 14px; }
+menu { border-radius: 12px; padding: 6px; }
 menu separator { background-color: @border-subtle; min-height: 1px; margin: 4px 6px; }
-menuitem { border-radius: 7px; padding: 5px 10px; }
-menuitem:hover { background-color: @nr-primary-soft; }
+
+menuitem {
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 5px 10px;
+}
+
+menuitem:hover {
+  background-color: @nr-primary-soft;
+  border-color: alpha(@nr-primary, 0.24);
+  box-shadow: inset 0 1px 0 @highlight-tile;
+}
+
 menuitem:disabled { color: @muted; }
 
-/* 02. Outer islands and inner tiles */
+/* Transitions only on interactive elements */
+menuitem,
+#tray-drawer,
+#workspaces,
+#submap,
+#custom-media-title,
+#custom-network-traffic,
+#system-info,
+#privacy,
+#system-levels,
+#keyboard,
+#time,
+#control-panel,
+#custom-sys-toggle,
+.sys-drawer-item,
+#privacy-item,
+#custom-power-profile,
+#custom-brightness,
+#custom-battery,
+#custom-volume,
+#custom-microphone,
+#custom-updates,
+#custom-do-not-disturb,
+#bluetooth,
+#custom-networkmanager,
+#custom-power,
+#custom-launcher,
+#custom-cpu,
+#custom-ram,
+#custom-temp,
+#tray,
+#language,
+#time #idle_inhibitor,
+#time #clock,
+#workspaces button {
+transition:
+background-color 160ms cubic-bezier(0.25, 0.8, 0.25, 1),
+color 160ms cubic-bezier(0.25, 0.8, 0.25, 1),
+border-color 160ms cubic-bezier(0.25, 0.8, 0.25, 1),
+box-shadow 180ms cubic-bezier(0.25, 0.8, 0.25, 1),
+opacity 160ms ease;
+}
+
+/* 02. Outer glass islands and inner tiles */
 #tray-drawer,
 #workspaces,
 #submap,
@@ -92,11 +155,13 @@ menuitem:disabled { color: @muted; }
 #time,
 #control-panel {
 background-color: @nr-surface;
+background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.0) 58%);
 color: @fg;
 border: 1px solid @border-subtle;
-border-radius: 11px;
-box-shadow: inset 0 1px 0 @highlight;
+border-radius: 12px;
+box-shadow: inset 0 1px 0 @highlight, 0 2px 4px @island-shadow;
 min-height: 29px;
+margin: 2px 0 4px 0;
 padding: 0 3px;
 }
 
@@ -114,6 +179,7 @@ padding: 0 3px;
 #control-panel:hover {
 background-color: @nr-surface-alt;
 border-color: @border-hover;
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 6px alpha(@nr-primary, 0.14);
 }
 
 #custom-sys-toggle,
@@ -130,10 +196,11 @@ border-color: @border-hover;
 #custom-networkmanager,
 #custom-power {
 background-color: @nr-tile-bg;
+background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(0, 0, 0, 0.05));
 color: @fg;
 border: 1px solid @border-tile;
 border-radius: 8px;
-box-shadow: inset 0 1px 0 @highlight-tile;
+box-shadow: inset 0 1px 0 @highlight-tile, 0 1px 2px @tile-shadow;
 min-height: 22px;
 margin: 3px 2px;
 padding: 0 8px;
@@ -153,6 +220,7 @@ padding: 0 8px;
 #custom-networkmanager:hover {
 background-color: @nr-tile-hover;
 border-color: @border-hover;
+box-shadow: inset 0 1px 0 @highlight, 0 0 6px alpha(@nr-primary, 0.14);
 }
 
 #custom-sys-toggle:active,
@@ -169,7 +237,9 @@ border-color: @border-hover;
 #custom-network-traffic:active,
 #workspaces button:active {
 background-color: @primary-press;
+background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.02));
 border-color: @primary-border;
+box-shadow: inset 0 2px 3px @press-shadow;
 }
 
 /* 03. Solid primary pills and split capsules */
@@ -181,10 +251,11 @@ border-color: @primary-border;
 #time #clock,
 #workspaces button.active {
 background-color: @nr-primary;
+background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(0, 0, 0, 0.08));
 color: @nr-on-primary;
 border: 1px solid transparent;
 border-radius: 8px;
-box-shadow: inset 0 1px 0 @highlight-hi;
+box-shadow: inset 0 1px 0 @highlight-hi, 0 0 7px @primary-glow;
 font-weight: 700;
 min-height: 22px;
 margin: 3px 2px;
@@ -200,6 +271,7 @@ padding: 0 8px;
 background-color: @nr-primary-hover;
 color: @nr-on-primary;
 border-color: transparent;
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 0 10px @primary-glow-hi;
 }
 
 #custom-launcher:active,
@@ -208,20 +280,22 @@ border-color: transparent;
 #custom-temp:active,
 #time #clock:active {
 background-color: @nr-primary;
+background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.04));
 color: @nr-on-primary;
-box-shadow: inset 0 2px 0 @press-shadow;
+box-shadow: inset 0 2px 3px @press-shadow;
 }
 
-/* Split capsule halves */
-#custom-launcher { font-size: 13.5px; min-width: 26px; padding: 0 6px 0 8px; }
+/* Launcher & tray drawer */
+#custom-launcher { font-size: 14px; min-width: 26px; padding: 0 6px 0 8px; }
 #tray-drawer:hover #custom-launcher { border-radius: 8px 0 0 8px; margin-right: 0; }
 
 #tray,
 #language,
 #time #idle_inhibitor {
 background-color: @nr-tile-bg;
+background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(0, 0, 0, 0.05));
 border: 1px solid @border-tile;
-box-shadow: inset 0 1px 0 @highlight-tile;
+box-shadow: inset 0 1px 0 @highlight-tile, 0 1px 2px @tile-shadow;
 min-height: 22px;
 }
 
@@ -233,15 +307,32 @@ margin: 3px 2px 3px 0;
 padding: 0 8px 0 7px;
 }
 
+#tray:hover {
+background-color: @nr-tile-hover;
+border-color: @border-hover;
+border-left-color: @border-seam;
+}
+
+/* Keyboard layout (full pill so right edge stays intact when Caps Lock is off) */
 #language {
 color: @nr-primary;
 font-weight: 700;
-border-right: none;
-border-radius: 8px 0 0 8px;
-margin: 3px 0 3px 2px;
+border-radius: 8px;
+margin: 3px 2px;
 padding: 0 8px;
 }
 
+#keyboard-state,
+#keyboard-state label { min-width: 0; margin: 0; padding: 0; }
+
+#keyboard-state label.locked {
+border-radius: 8px;
+letter-spacing: 0.3px;
+margin: 3px 2px 3px 1px;
+padding: 0 8px;
+}
+
+/* Idle inhibitor & clock capsule */
 #time #idle_inhibitor {
 color: @subtext;
 border-right: 1px solid @border-seam;
@@ -251,31 +342,18 @@ margin: 3px 0 3px 2px;
 padding: 0 7px 0 5px;
 }
 
-#tray:hover,
 #time #idle_inhibitor:hover {
 background-color: @nr-tile-hover;
 border-color: @border-hover;
-border-left-color: @border-seam;
 border-right-color: @border-seam;
-}
-
-#keyboard-state,
-#keyboard-state label { min-width: 0; margin: 0; padding: 0; }
-
-#keyboard-state label.locked {
-border-left: none;
-border-radius: 0 8px 8px 0;
-letter-spacing: 0.3px;
-margin: 3px 2px 3px 0;
-padding: 0 8px 0 7px;
 }
 
 #time #clock {
 border-left: none;
 border-radius: 0 8px 8px 0;
-letter-spacing: 0.3px;
+letter-spacing: 0.4px;
 margin: 3px 2px 3px 0;
-padding: 0 10px 0 9px;
+padding: 0 11px 0 9px;
 }
 
 /* 04. Module sizing and layout */
@@ -290,37 +368,69 @@ padding: 0 10px 0 9px;
 
 #workspaces button {
 background-color: transparent;
+background-image: none;
 color: @subtext;
 border: 1px solid transparent;
 border-radius: 8px;
+box-shadow: none;
 min-width: 18px;
 margin: 3px 1px;
 padding: 0 6px;
 }
 
 #workspaces button.empty,
-#workspaces button.persistent { color: @muted; opacity: 0.85; }
+#workspaces button.persistent { color: @muted; opacity: 0.80; }
 #workspaces button.special { color: @nr-primary; opacity: 1; }
-#workspaces button:hover { background-color: @nr-tile-hover; color: @fg; border-color: @border-hover; opacity: 1; }
-#workspaces button.active { min-width: 26px; padding: 0 9px; opacity: 1; }
 
-#submap { font-weight: 700; padding: 0 10px; }
-#custom-media-title { font-weight: 600; padding: 0 10px; }
+#workspaces button:hover {
+background-color: @nr-tile-hover;
+color: @fg;
+border-color: @border-hover;
+box-shadow: inset 0 1px 0 @highlight-tile;
+opacity: 1;
+}
+
+#workspaces button.active {
+min-width: 28px;
+padding: 0 9px;
+opacity: 1;
+}
+
+#submap { font-weight: 700; letter-spacing: 0.3px; padding: 0 10px; }
+#custom-media-title { font-weight: 600; padding: 0 11px; }
+
 #custom-media-title.paused,
-#custom-media-title.stopped { color: @muted; font-weight: 500; }
+#custom-media-title.stopped {
+color: @muted;
+font-weight: 500;
+}
 
 #custom-cava {
+background-color: @nr-surface;
+background-image: linear-gradient(180deg, alpha(@nr-primary, 0.14), alpha(@nr-primary, 0.04));
+border-color: alpha(@nr-primary, 0.24);
 color: @nr-primary;
 font-size: 11px;
 font-weight: 600;
 letter-spacing: 1px;
-margin-left: 4px;
-padding: 0 8px;
+margin-left: 3px;
+padding: 0 9px;
 transition: none;
 }
 
-#custom-cava.paused { color: @muted; opacity: 0.65; }
-#custom-network-traffic { color: @subtext; font-size: 11px; font-weight: 600; padding: 0 10px; }
+#custom-cava.paused {
+background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.0));
+border-color: @border-subtle;
+color: @muted;
+opacity: 0.65;
+}
+
+#custom-network-traffic {
+color: @subtext;
+font-size: 11px;
+font-weight: 600;
+padding: 0 10px;
+}
 
 #custom-sys-toggle { color: @nr-primary; font-size: 13px; font-weight: 700; min-width: 24px; padding: 0 6px; }
 #privacy-item { color: @subtext; padding: 0 7px; }
@@ -348,12 +458,13 @@ transition: none;
 #bluetooth.off,
 #bluetooth.disabled { color: @muted; }
 
-/* Collapse inactive modules */
+/* Collapse inactive modules immediately */
 #custom-cava.hidden,
 #custom-media-title.hidden,
 #custom-network-traffic.hidden,
 #custom-network-traffic.offline {
 background-color: transparent;
+background-image: none;
 color: transparent;
 border-width: 0;
 box-shadow: none;
@@ -363,6 +474,7 @@ margin: 0;
 padding: 0;
 font-size: 0;
 opacity: 0;
+transition: none;
 animation: none;
 }
 
@@ -396,9 +508,15 @@ animation: none;
 background-color: @nr-primary-soft;
 color: @nr-primary;
 border-color: @primary-border;
+box-shadow: inset 0 1px 0 @highlight, 0 0 5px alpha(@nr-primary, 0.14);
 }
 
-#time #idle_inhibitor.activated:hover,
+#custom-power-profile.performance,
+#time #idle_inhibitor.activated,
+#custom-updates.syncing {
+box-shadow: inset 0 1px 0 @highlight, 0 0 7px @primary-glow;
+}
+
 #custom-power-profile.performance:hover,
 #custom-volume.warning:hover,
 #custom-microphone.warning:hover,
@@ -412,6 +530,14 @@ border-color: @primary-border;
 #custom-networkmanager.connected:hover {
 background-color: @primary-press;
 border-color: @primary-border;
+box-shadow: inset 0 1px 0 @highlight, 0 0 8px @primary-glow;
+}
+
+#time #idle_inhibitor.activated:hover {
+background-color: @primary-press;
+border-color: @primary-border;
+border-right-color: @border-seam;
+box-shadow: inset 0 1px 0 @highlight, 0 0 8px @primary-glow;
 }
 
 #custom-power-profile.power-saver,
@@ -420,6 +546,7 @@ border-color: @primary-border;
 background-color: @green-soft;
 color: @green;
 border-color: @green-border;
+box-shadow: inset 0 1px 0 @highlight, 0 0 6px @green-glow;
 }
 
 #custom-power-profile.power-saver:hover,
@@ -440,15 +567,25 @@ background-color: @green-press;
 background-color: @warning-soft;
 color: @warning;
 border-color: @warning-border;
+box-shadow: inset 0 1px 0 @highlight, 0 0 6px @warning-glow;
+}
+
+#custom-network-traffic.warning:hover,
+#custom-cpu.warning:hover,
+#custom-ram.warning:hover,
+#custom-temp.warning:hover,
+#custom-battery.warning:hover,
+#custom-battery.low:hover,
+#custom-updates.warning:hover,
+#custom-updates.partial:hover,
+#custom-networkmanager.connecting:hover {
+background-color: @warning-press;
 }
 
 #custom-updates.warning,
 #custom-updates.partial,
 #custom-power-profile.performance,
 #custom-power { font-weight: 700; }
-
-#custom-updates.warning:hover,
-#custom-updates.partial:hover { background-color: @warning-press; }
 
 #custom-network-traffic.critical,
 #custom-volume.muted,
@@ -465,21 +602,30 @@ border-color: @warning-border;
 background-color: @critical-soft;
 color: @critical;
 border-color: @critical-border;
+box-shadow: inset 0 1px 0 @highlight, 0 0 6px @critical-glow;
 }
 
+#custom-network-traffic.critical:hover,
 #custom-volume.muted:hover,
 #custom-microphone.muted:hover,
 #custom-microphone.off:hover,
+#custom-updates.error:hover,
 #custom-do-not-disturb.enabled:hover,
-#custom-do-not-disturb.on:hover {
+#custom-do-not-disturb.on:hover,
+#custom-networkmanager.disconnected:hover,
+#custom-networkmanager.offline:hover,
+#custom-networkmanager.disabled:hover,
+#custom-networkmanager.critical:hover {
 background-color: @critical-press;
 }
 
 #privacy-item.screenshare,
 #privacy-item.screenshare:hover {
 background-color: @warning;
+background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.08));
 color: @on-warning;
 border-color: transparent;
+box-shadow: inset 0 1px 0 @highlight-hi, 0 0 8px @warning-glow;
 }
 
 #privacy-item.audio-in,
@@ -491,8 +637,10 @@ border-color: transparent;
 #workspaces button.urgent,
 #custom-power:active {
 background-color: @critical;
+background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.10));
 color: @on-critical;
 border-color: transparent;
+box-shadow: inset 0 1px 0 @highlight-hi, 0 0 8px @critical-glow;
 font-weight: 700;
 opacity: 1;
 }
@@ -509,5 +657,38 @@ opacity: 1;
   100% { opacity: 1; }
 }
 
+@keyframes privacy-pulse {
+  0% { opacity: 1; }
+  50% { opacity: 0.72; }
+  100% { opacity: 1; }
+}
+
 #workspaces button.urgent { animation: urgent-blink 1.2s ease-in-out 4; }
 #custom-battery.critical { animation: battery-critical-pulse 2.2s ease-in-out infinite; }
+#privacy-item.screenshare,
+#privacy-item.audio-in { animation: privacy-pulse 2.0s ease-in-out infinite; }
+/* Active submap indicator (e.g. gaming mode) */
+#submap {
+background-color: @warning-soft;
+background-image: linear-gradient(180deg, rgba(229, 181, 103, 0.22), rgba(229, 181, 103, 0.08));
+color: @warning;
+border: 1px solid @warning-border;
+border-radius: 12px;
+box-shadow: inset 0 1px 0 @highlight-hi, 0 0 8px @warning-glow;
+font-weight: 700;
+letter-spacing: 0.4px;
+padding: 0 12px;
+animation: submap-pulse 2.4s ease-in-out infinite;
+}
+
+#submap:hover {
+background-color: @warning-press;
+border-color: @warning;
+box-shadow: inset 0 1px 0 @highlight-hi, 0 0 10px @warning-glow;
+}
+
+@keyframes submap-pulse {
+  0% { opacity: 1; }
+  50% { opacity: 0.80; }
+  100% { opacity: 1; }
+}

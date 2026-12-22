@@ -3,7 +3,7 @@
   "layer": "top",
   "position": "top",
   "height": 34,
-  "margin-top": 6,
+  "margin-top": 5,
   "margin-left": 10,
   "margin-right": 10,
   "spacing": 6,
@@ -248,8 +248,7 @@
     ]
   },
 
-  // Power profile, display brightness, battery, and audio levels
-  // Real-time signals must match SIG_* values in common.sh.
+  // Power profile, brightness, battery, and audio (keep signal IDs in sync with common.sh)
   "custom/power-profile": {
     "format": "{}",
     "exec": "power-profile",
@@ -290,7 +289,7 @@
     "signal": 2,
     "align": 0.5,
     "on-click": "sys-level vol-mute",
-    "on-click-right": "pwvucontrol",
+    "on-click-right": "sh -c 'command -v pwvucontrol >/dev/null 2>&1 && exec pwvucontrol || exec pavucontrol'",
     "on-scroll-up": "sys-level vol-up",
     "on-scroll-down": "sys-level vol-down",
     "tooltip": true
@@ -304,7 +303,7 @@
     "signal": 3,
     "align": 0.5,
     "on-click": "sys-level mic-mute",
-    "on-click-right": "pwvucontrol",
+    "on-click-right": "sh -c 'command -v pwvucontrol >/dev/null 2>&1 && exec pwvucontrol || exec pavucontrol'",
     "on-scroll-up": "sys-level mic-up",
     "on-scroll-down": "sys-level mic-down",
     "tooltip": true
@@ -397,7 +396,8 @@
     "on-click-right": "rfkill toggle bluetooth",
     "tooltip-format": "{controller_alias}\t{status}",
     "tooltip-format-connected": "{controller_alias}\n\n{device_enumerate}",
-    "tooltip-format-enumerate-connected": " {device_alias} ({device_battery_percentage}%)"
+    "tooltip-format-enumerate-connected": " {device_alias}",
+    "tooltip-format-enumerate-connected-battery": " {device_alias} ({device_battery_percentage}%)"
   },
 
   "custom/networkmanager": {
@@ -413,7 +413,7 @@
   "custom/power": {
     "format": "",
     "align": 0.5,
-    "on-click": "wlogout -b 3 -c 16 -r 16 -T 240 -B 240 -L 420 -R 420",
+    "on-click": "pkill -x wlogout || wlogout -b 3 -c 16 -r 16 -T 240 -B 240 -L 420 -R 420",
     "tooltip": true,
     "tooltip-format": "Power Menu"
   }
