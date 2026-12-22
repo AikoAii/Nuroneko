@@ -1,47 +1,29 @@
---   ██╗      █████╗ ██╗   ██╗ ██████╗ ██╗   ██╗████████╗
---   ██║     ██╔══██╗╚██╗ ██╔╝██╔═══██╗██║   ██║╚══██╔══╝
---   ██║     ███████║ ╚████╔╝ ██║   ██║██║   ██║   ██║
---   ██║     ██╔══██║  ╚██╔╝  ██║   ██║██║   ██║   ██║
---   ███████╗██║  ██║   ██║   ╚██████╔╝╚██████╔╝   ██║
---   ╚══════╝╚═╝  ╚═╝   ╚═╝    ╚═════╝  ╚═════╝    ╚═════╝
--- --------------------------------------------------------------------------------------------------
--- N U R O N E K O  /  L A Y O U T
--- Native Hyprland Lua Configuration (Target: Hyprland 0.57.x)
--- --------------------------------------------------------------------------------------------------
-
--- Nuroneko | Layout Engine & Workspace Rules
-
--- Pilihan:
--- "dwindle"   -> spiral seimbang (horizontal/vertikal otomatis sesuai rasio window)
--- "master"    -> window baru selalu jadi master utama, window lama bergeser ke samping
--- "scrolling" -> fixed horizontal ribbon (does not shrink when spammed)
-local ACTIVE_LAYOUT = "dwindle"
-
-local MODULES = {
-    default_workspace = false, -- Enforce Workspace 1 as primary default on boot
-    scratchpad_style  = true,  -- Wider outer gaps for special:magic scratchpad
-    smart_gaps        = false, -- Remove gaps, borders, and rounding when only 1 window is visible
-}
+-- ██╗      █████╗ ██╗   ██╗ ██████╗ ██╗   ██╗████████╗
+-- ██║     ██╔══██╗╚██╗ ██╔╝██╔═══██╗██║   ██║╚══██╔══╝
+-- ██║     ███████║ ╚████╔╝ ██║   ██║██║   ██║   ██║
+-- ██║     ██╔══██║  ╚██╔╝  ██║   ██║██║   ██║   ██║
+-- ███████╗██║  ██║   ██║   ╚██████╔╝╚██████╔╝   ██║
+-- ╚══════╝╚═╝  ╚═╝   ╚═╝    ╚═════╝  ╚═════╝    ╚═════╝
 
 hl.config({
     general = {
-        layout = ACTIVE_LAYOUT,
+        layout = "dwindle", -- "dwindle" | "master" | "scrolling"
     },
 
     dwindle = {
         preserve_split      = true,
-        smart_split         = false, -- Spiral alami (seperti contoh layout.conf)
-smart_resizing      = true,
-force_split         = 0,     -- 0: otomatis spiral | 1: kiri/atas | 2: kanan/bawah
-    default_split_ratio = 1.0,
+        smart_split         = false, -- natural spiral
+        smart_resizing      = true,
+        force_split         = 0, -- 0: auto spiral | 1: left/top | 2: right/bottom
+            default_split_ratio = 1.0,
     },
 
     master = {
-        new_status     = "master", -- Window baru langsung menempati area utama (tengah/kiri)
-new_on_top     = false,
-mfact          = 0.55,
-orientation    = "left",   -- Set to "center" for centered master with >= 3 windows
-smart_resizing = true,
+        new_status     = "master",
+        new_on_top     = false,
+        mfact          = 0.55,
+        orientation    = "left", -- "left" | "center"
+        smart_resizing = true,
     },
 
     scrolling = {
@@ -53,29 +35,26 @@ smart_resizing = true,
     },
 })
 
-if MODULES.default_workspace then
-    hl.workspace_rule({
-        workspace = "1",
-        default   = true,
-    })
-    end
+-- Scratchpad gaps
+hl.workspace_rule({
+    workspace = "special:magic",
+    gaps_in   = 4,
+    gaps_out  = 24,
+})
 
-    if MODULES.scratchpad_style then
-        hl.workspace_rule({
-            workspace = "special:magic",
-            gaps_in   = 4,
-            gaps_out  = 24,
-        })
-        end
+-- Optional: set workspace 1 as default on startup
+-- hl.workspace_rule({
+--     workspace = "1",
+--     default   = true,
+-- })
 
-        if MODULES.smart_gaps then
-            for _, ws in ipairs({ "w[tv1]", "f[1]" }) do
-                hl.workspace_rule({
-                    workspace   = ws,
-                    gaps_in     = 0,
-                    gaps_out    = 0,
-                    border_size = 0,
-                    no_rounding = false,
-                })
-                end
-                end
+-- Optional: smart gaps when only one tiled/maximized window is visible
+-- for _, ws in ipairs({ "w[tv1]", "f[1]" }) do
+--     hl.workspace_rule({
+--         workspace   = ws,
+--         gaps_in     = 0,
+--         gaps_out    = 0,
+--         border_size = 0,
+--         no_rounding = false, -- set true to also remove rounding
+--     })
+-- end

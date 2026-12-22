@@ -1,36 +1,36 @@
 {
     "label" : "lock",
     "action" : "hyprlock",
-    "text" : "  Lock [L]",
+    "text" : "Lock  [L]",
     "keybind" : "l"
 }
 {
     "label" : "logout",
-    "action" : "hyprctl dispatch exit",
-    "text" : "  Logout [E]",
+    "action" : "hyprctl dispatch 'hl.dsp.exit()'",
+    "text" : "Logout  [E]",
     "keybind" : "e"
 }
 {
     "label" : "suspend",
     "action" : "loginctl suspend",
-    "text" : "  Suspend [U]",
+    "text" : "Suspend  [U]",
     "keybind" : "u"
 }
 {
     "label" : "reboot",
     "action" : "loginctl reboot",
-    "text" : "󰑓  Reboot [R]",
+    "text" : "Reboot  [R]",
     "keybind" : "r"
 }
 {
     "label" : "shutdown",
     "action" : "loginctl poweroff",
-    "text" : "  Shutdown [S]",
+    "text" : "Shutdown  [S]",
     "keybind" : "s"
 }
 {
     "label" : "hibernate",
     "action" : "loginctl hibernate",
-    "text" : "󰒲  Hibernate [H]",
+    "text" : "Hibernate  [H]",
     "keybind" : "h"
 }

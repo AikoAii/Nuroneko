@@ -1,5 +1,5 @@
 /* =========================================================
- * Kyoto Dusk — wlogout Sleek Compact Row
+ * Nuroneko — wlogout (Sleek Compact Row)
  * ========================================================= */
 
 * {
@@ -9,27 +9,28 @@
 }
 
 window {
-    background-color: rgba(12, 13, 20, 0.72);
+    background-color: rgba(14, 15, 22, 0.78);
 }
 
 button {
-    color: #dfe2f2;
-    background-color: rgba(22, 23, 34, 0.90);
-    border: 1px solid rgba(185, 194, 235, 0.12);
-    border-radius: 14px;
+    color: #e8e6ef;
+    background-color: rgba(20, 21, 29, 0.88);
+    border: 1px solid rgba(216, 199, 255, 0.15);
+    border-radius: 16px;
 
     min-width: 136px;
-    min-height: 168px;
+    min-height: 164px;
 
     background-repeat: no-repeat;
-    background-position: center 32%;
-    background-size: 26%;
+    background-position: center 34%;
+    background-size: 28%;
 
     margin: 8px;
-    padding: 92px 14px 14px 14px;
+    padding: 96px 14px 14px 14px;
 
     font-size: 13px;
     font-weight: 600;
+    letter-spacing: 0.3px;
 
     transition:
     background-color 150ms ease-out,
@@ -39,8 +40,8 @@ button {
 
 button:hover,
 button:focus {
-    background-color: rgba(34, 36, 52, 0.96);
-    border-color: rgba(196, 181, 253, 0.45);
+    background-color: rgba(42, 45, 62, 0.92);
+    border-color: rgba(216, 199, 255, 0.45);
 }
 
 /* ── Icons & Subtle Accents ─────────────────────────────── */
@@ -52,7 +53,7 @@ background-image: image(url("/usr/share/wlogout/icons/lock.png"));
 #lock:focus {
 color: #d8c7ff;
 border-color: rgba(216, 199, 255, 0.65);
-background-color: rgba(216, 199, 255, 0.10);
+background-color: rgba(216, 199, 255, 0.12);
 }
 
 #logout {
@@ -60,9 +61,9 @@ background-image: image(url("/usr/share/wlogout/icons/logout.png"));
 }
 #logout:hover,
 #logout:focus {
-color: #9ec5ff;
-border-color: rgba(158, 197, 255, 0.65);
-background-color: rgba(158, 197, 255, 0.10);
+color: #a9c8ff;
+border-color: rgba(169, 200, 255, 0.65);
+background-color: rgba(169, 200, 255, 0.12);
 }
 
 #suspend {
@@ -70,9 +71,9 @@ background-image: image(url("/usr/share/wlogout/icons/suspend.png"));
 }
 #suspend:hover,
 #suspend:focus {
-color: #9bd6cb;
-border-color: rgba(155, 214, 203, 0.65);
-background-color: rgba(155, 214, 203, 0.10);
+color: #a9d8d0;
+border-color: rgba(169, 216, 208, 0.65);
+background-color: rgba(169, 216, 208, 0.12);
 }
 
 #reboot {
@@ -82,7 +83,7 @@ background-image: image(url("/usr/share/wlogout/icons/reboot.png"));
 #reboot:focus {
 color: #e6c88a;
 border-color: rgba(230, 200, 138, 0.65);
-background-color: rgba(230, 200, 138, 0.10);
+background-color: rgba(230, 200, 138, 0.12);
 }
 
 #shutdown {
@@ -90,9 +91,9 @@ background-image: image(url("/usr/share/wlogout/icons/shutdown.png"));
 }
 #shutdown:hover,
 #shutdown:focus {
-color: #eeada8;
-border-color: rgba(238, 173, 168, 0.65);
-background-color: rgba(238, 173, 168, 0.12);
+color: #f0b6b2;
+border-color: rgba(240, 182, 178, 0.65);
+background-color: rgba(240, 182, 178, 0.14);
 }
 
 #hibernate {
@@ -102,5 +103,5 @@ background-image: image(url("/usr/share/wlogout/icons/hibernate.png"));
 #hibernate:focus {
 color: #c4b5fd;
 border-color: rgba(196, 181, 253, 0.65);
-background-color: rgba(196, 181, 253, 0.10);
+background-color: rgba(196, 181, 253, 0.12);
 }

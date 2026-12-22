@@ -1,4 +1,3 @@
-
 󰆍 SYSTEM / APPS
 SUPER  + ENTER              →  Terminal
 SUPER  + D                  →  Application Launcher
@@ -9,6 +8,8 @@ SUPER  + SHIFT + E          →  Terminal File Manager
 SUPER  + C                  →  Editor
 SUPER  + SHIFT + N          →  Notes
 SUPER  + SHIFT + A          →  Audio Control
+SUPER  + ALT + B            →  Bluetooth
+SUPER  + ALT + W            →  Wi-Fi
 
 CTRL   + SHIFT + ESC        →  System Monitor
 
@@ -58,7 +59,8 @@ SUPER  + CTRL + ↓           →  Empty Workspace
 SUPER  + S                  →  Toggle Scratchpad
 SUPER  + SHIFT + S          →  Send Window to Scratchpad
 SUPER  + T                  →  Scratchpad Terminal
-SUPER  + M                  →  Scratchpad Music
+SUPER  + M                  →  Scratchpad Message
+SUPER  + SHIFT + M          →  Scratchpad Music
 
 
 󰖨 SCREENSHOT / OCR
@@ -94,10 +96,9 @@ SUPER  + ESC                →  Power Menu
 SUPER  + SHIFT + L          →  Lock Screen
 SUPER  + CTRL + R           →  Reload Hyprland
 SUPER  + SHIFT + B          →  Restart Waybar
+SUPER  + F12                →  Toggle Gaming Mode (Submap)
 
-SUPER  + CTRL + SHIFT + Q   →  Exit Hyprland
-SUPER  + CTRL + SHIFT + S   →  Shutdown
-SUPER  + CTRL + SHIFT + R   →  Reboot
+SUPER  + CTRL + SHIFT + E   →  Exit Hyprland
 SUPER  + CTRL + SHIFT + P   →  Suspend
 
 
@@ -115,12 +116,6 @@ Brightness Up / Down        →  Adjust Brightness
 Play / Pause                →  Toggle Playback
 Next                        →  Next Track
 Previous                    →  Previous Track
-
-
-󰌪 HYPRSHADE
-SUPER  + F9                 →  Blue Light Filter
-SUPER  + F10                →  Vibrance
-SUPER  + SHIFT + F10        →  Disable Shaders
 
 
 󰆧 MOUSE
