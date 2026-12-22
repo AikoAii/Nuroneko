@@ -21,31 +21,29 @@ It loads the Lua modules under `~/.config/hypr/lua/`. The active configuration i
 | `input.lua` | Keyboard, pointer, touchpad, and workspace gestures |
 | `layout.lua` | Dwindle, master, and scrolling layout behavior |
 | `rules.lua` | Window and workspace rules |
-| `appearance.lua` | Gaps, borders, rounding, opacity, blur, shadows, and animation profile |
-| `theme.lua` | Palette, fonts, cursor, and GTK color scheme |
+| `appearance.lua` | Gaps, borders, rounding, opacity, blur, shadows, and animation curves |
 | `variables.lua` | Application discovery and commands used by keybindings |
-| `keybindings.lua` | Keyboard shortcuts and dispatch actions |
+| `keybindings.lua` | Keyboard shortcuts, gaming submap, and dispatch actions |
 | `misc.lua` | Miscellaneous compositor, cursor, rendering, and XWayland behavior |
-| `autostart.lua` | Startup applications, audio stack, notification daemon, applets, and wallpaper restore |
+| `autostart.lua` | Entry hook calling `scripts/autostart.sh` on session start |
+| `local.lua` | Optional per-machine overrides (gitignored, loaded via `pcall`) |
 
 The current project targets Hyprland `0.57.x` and uses the native Lua configuration interface. Keep that version target in mind when copying configuration examples from other Hyprland releases.
 
 ## 2. Change the monitor profile
 
-Edit `lua/monitors.lua` and select one of the built-in profiles by changing `ACTIVE_PROFILE`:
+Edit `lua/monitors.lua` or place machine-specific overrides in `lua/local.lua` (gitignored). The default rule is a catch-all:
 
 ```lua
-local ACTIVE_PROFILE = "auto"
+hl.monitor({
+    output   = "",
+    mode     = "preferred",
+    position = "auto",
+    scale    = 1,
+})
 ```
 
-Available profile names:
-
-- `auto` — lets Hyprland choose preferred monitor settings.
-- `laptop_hidpi` — example laptop display profile with scale `1.25`.
-- `dual_extend` — example internal plus HDMI extended desktop.
-- `mirror` — example internal plus HDMI mirrored display.
-
-The example profiles use output names such as `eDP-1` and `HDMI-A-1`. Check the real names reported by:
+Check the real output names reported by:
 
 ```bash
 hyprctl monitors
@@ -55,18 +53,16 @@ Replace the example output names and adjust `mode`, `position`, and `scale` to m
 
 ## 3. Change keyboard, pointer, and touchpad behavior
 
-Edit `lua/input.lua`. Common settings include:
+Edit `lua/input.lua` for generic defaults, or override per-machine keyboard layouts and devices in `lua/local.lua`:
 
 ```lua
-local KEYBOARD = {
-    layout  = "us",
-    variant = "",
-    options = "",
-    numlock = true,
-}
+kb_layout  = "us",
+kb_variant = "",
+kb_options = "",
+numlock_by_default = true,
 ```
 
-Change `layout`, `variant`, and `options` for your keyboard. The same module contains pointer sensitivity, acceleration, touchpad scrolling, tapping, and gesture settings. Device-specific overrides can be added to the `DEVICES` table after checking the device name exposed by the system.
+Change `kb_layout`, `kb_variant`, and `kb_options` for your keyboard. The same module contains pointer sensitivity, acceleration, touchpad scrolling, tapping, and gesture settings. Device-specific overrides belong in `lua/local.lua` after checking the device name exposed by `hyprctl devices`.
 
 ## 4. Change the window layout
 
@@ -101,24 +97,9 @@ For a lower-powered machine, reduce blur size/passes and shadow effects, or disa
 
 ## 6. Change colors, fonts, and cursor
 
-`lua/theme.lua` is the shared theme source. It defines:
+Compositor accent/border/shadow colors are defined at the top of `lua/appearance.lua`. Cursor theme and size are defined once in `lua/environment.lua` (`cursor_theme` and `cursor_size`) and inherited by `scripts/autostart.sh` when syncing GTK settings via `gsettings`.
 
-- Cursor theme and cursor size.
-- GTK color scheme.
-- Sans and monospace fonts.
-- The Catppuccin Mocha palette tokens used by the Hyprland appearance module.
-
-Color values are six-character hexadecimal strings without a leading `#`, for example:
-
-```lua
-palette = {
-    base = "1e1e2e",
-    text = "cdd6f4",
-    mauve = "cba6f7",
-}
-```
-
-When changing a token, preserve the expected token names because other modules refer to them. The `Shiroko` cursor is also installed as a system-level default by the system integration stage; changing the session cursor in `theme.lua` does not automatically replace every global cursor setting.
+Color values use Hyprland's `rgb(rrggbb)` or `rgba(rrggbbaa)` syntax. Changing the session cursor in `lua/environment.lua` does not automatically replace system-level cursor defaults installed by the system integration stage.
 
 ## 7. Select preferred applications
 
@@ -141,15 +122,15 @@ Use the exact table keys shown above. Set a value to `nil` to let automatic dete
 
 ## 8. Change startup and notification behavior
 
-Edit `lua/autostart.lua` to select the notification daemon:
+`lua/autostart.lua` invokes `config/hypr/scripts/autostart.sh` when Hyprland starts. The script detects whether PID 1 is `systemd` or a non-systemd init (`dinit`, `openrc`, `runit`) and starts only the required session components:
 
-```lua
-local NOTIFY_DAEMON = "mako"
-```
-
-The supported choices in the module are `mako` and `swaync`. Mako is the current default. Avoid starting both notification daemons simultaneously unless you deliberately configure that behavior.
-
-The same file starts the desktop's user-level components, including Waybar, Hypridle, PipeWire processes when they are not already running, clipboard watchers, applets, the authentication agent, and wallpaper restoration.
+- D-Bus activation environment sync
+- PipeWire, WirePlumber, and PipeWire-Pulse (on non-systemd systems)
+- Polkit authentication agent and `gnome-keyring-daemon`
+- XDG desktop portals (on non-systemd systems)
+- Waybar, Mako (or SwayNC fallback), and Hypridle
+- Wallpaper restoration, clipboard watchers (`wl-paste` + `cliphist`), and tray applets
+- GTK cursor/color-scheme sync via `gsettings` (inheriting `XCURSOR_THEME` and `XCURSOR_SIZE` from `lua/environment.lua`)
 
 ## 9. Configure Waybar
 
@@ -178,10 +159,16 @@ Restart Waybar with `SUPER + SHIFT + B` after a configuration change. Check the 
 | Kitty | `config/kitty/` | Terminal appearance and behavior |
 | Neovim | `config/nvim/` | LazyVim options and plugins |
 | Tmux | `config/tmux/` | Status line, keybindings, and plugins |
-| Yazi | `config/yazi/` | File manager layout and theme |
+| Yazi | `config/yazi/` | File manager layout, `init.lua`, keymaps, and `package.toml` (run `ya pkg install` on fresh installs) |
 | Cava | `config/cava/` | Audio visualizer appearance |
 
 The repository may contain more application configuration folders than this quick reference. Browse `config/` for the complete set.
+
+For Yazi plugins, upstream plugin sources are not vendored in Git (`config/yazi/plugins/` is gitignored). After deploying the configuration on a fresh machine, install the declared plugins from `config/yazi/package.toml` with:
+
+```bash
+ya pkg install
+```
 
 ## 11. Add wallpapers
 

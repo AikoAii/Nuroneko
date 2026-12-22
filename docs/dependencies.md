@@ -38,7 +38,7 @@ The table is a summary, not a substitute for the full manifest. Some packages in
 - `pwvucontrol`
 - `hyprshade`
 - `ripdrag`
-- `pokemon-colorscripts-git`
+- `krabby-bin`
 - `zen-browser-bin`
 
 The installer prefers `paru`, then `yay`, then a direct `makepkg -si` fallback. AUR package availability and build requirements are outside the official repository guarantees. Inspect build files before installation.
