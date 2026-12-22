@@ -1,4 +1,10 @@
 config/tmux/plugins/
+config/yazi/plugins/
+config/fish/fish_variables
+config/hypr/lua/local.lua
+config/nuroneko/palette.json
+config/waybar/themes/nuroneko-dynamic.css
+config/mako/colors
 *.tar.gz
 tree.md
 packages/nuroneko-desktop/target/
