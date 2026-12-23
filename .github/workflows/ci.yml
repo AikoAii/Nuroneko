@@ -22,7 +22,7 @@ jobs:
                    scripts/helpers/safe-suspend local/lib/nuroneko/common.sh \
                    local/bin/bar-info local/bin/cavbar.sh local/bin/net-ctl \
                    local/bin/power-profile local/bin/rofi-menu local/bin/screenshot \
-                   local/bin/sys-level local/bin/toggle-floating local/bin/wallpaper; do
+                   local/bin/sys-level local/bin/wallpaper; do
             bash -n "$f"
           done
 

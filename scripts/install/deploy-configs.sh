@@ -22,6 +22,11 @@ deploy_item() {
 deploy_configs() {
   step "Deploying configurations (mode: ${DEPLOY_MODE:-copy})"
 
+  if [[ "${NURONEKO_MOCK_EUID:-${EUID:-$(id -u)}}" -eq 0 ]]; then
+    error "Refusing user-level configuration deployment as root."
+    return 1
+  fi
+
   local config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
   local bin_dir="$HOME/.local/bin"
   local lib_dir="$HOME/.local/lib"
@@ -29,10 +34,31 @@ deploy_configs() {
   ensure_dir "$bin_dir"
   ensure_dir "$lib_dir"
 
+  # Explicit allowlist prevents deploying gitignored local/runtime artifacts
+  # (e.g. fish_variables, lua/local.lua, palette.json, nuroneko-dynamic.css, mako/colors, yazi/plugins/).
+  local -a config_allowlist=(
+    btop
+    cava
+    fastfetch
+    fish
+    hypr
+    kitty
+    mako
+    nuroneko
+    nvim
+    rofi
+    starship.toml
+    swaync
+    tmux
+    waybar
+    wlogout
+    yazi
+  )
+
   local src name
-  for src in "$ROOT_DIR/config"/*; do
+  for name in "${config_allowlist[@]}"; do
+    src="$ROOT_DIR/config/$name"
     [[ -e "$src" ]] || continue
-    name=$(basename "$src")
     deploy_item "$src" "$config_home/$name"
   done
 
@@ -44,7 +70,6 @@ deploy_configs() {
     rofi-menu
     screenshot
     sys-level
-    toggle-floating
     wallpaper
   )
 
