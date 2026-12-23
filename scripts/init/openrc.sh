@@ -30,3 +30,16 @@ enable_service() {
   ${priv:+$priv} rc-update add "$svc" "$runlevel" >/dev/null 2>&1 || return 1
   ${priv:+$priv} rc-service "$svc" start >/dev/null 2>&1 || true
 }
+
+disable_service() {
+  local svc="$1" priv runlevel="default"
+  priv=$(init_priv_cmd) || return 1
+
+  if [[ "${DRY_RUN:-false}" == "true" ]]; then
+    printf '[DRY-RUN] %s rc-update del %s %s && rc-service %s stop\n' "${priv:-root}" "$svc" "$runlevel" "$svc"
+    return 0
+  fi
+
+  ${priv:+$priv} rc-update del "$svc" "$runlevel" >/dev/null 2>&1 || true
+  ${priv:+$priv} rc-service "$svc" stop >/dev/null 2>&1 || true
+}

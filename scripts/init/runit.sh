@@ -48,3 +48,17 @@ enable_service() {
   ${priv:+$priv} ln -sfn "$sv_dir/$svc" "$service_dir/$svc" >/dev/null 2>&1 &&
     ${priv:+$priv} sv start "$svc" >/dev/null 2>&1
 }
+
+disable_service() {
+  local svc="$1" priv service_dir
+  priv=$(init_priv_cmd) || return 1
+  service_dir=$(_runit_service_dir)
+
+  if [[ "${DRY_RUN:-false}" == "true" ]]; then
+    printf '[DRY-RUN] %s sv stop %s && rm -f %s/%s\n' "${priv:-root}" "$svc" "$service_dir" "$svc"
+    return 0
+  fi
+
+  ${priv:+$priv} sv stop "$svc" >/dev/null 2>&1 || true
+  ${priv:+$priv} rm -f "$service_dir/$svc" >/dev/null 2>&1
+}
