@@ -58,9 +58,10 @@ detect_system_snapshot() {
 
   # 2. Distribution
   local os_id="unknown" os_like="" os_pretty="Linux"
-  if [[ -r /etc/os-release ]]; then
+  local os_release_file="${NURONEKO_OS_RELEASE_FILE:-/etc/os-release}"
+  if [[ -r "$os_release_file" ]]; then
     # shellcheck source=/dev/null
-    source /etc/os-release
+    source "$os_release_file"
     os_id="${ID:-unknown}"
     os_like="${ID_LIKE:-}"
     os_pretty="${PRETTY_NAME:-Linux}"
