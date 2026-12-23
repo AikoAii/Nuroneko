@@ -18,8 +18,9 @@ jobs:
       - name: Bash & POSIX sh syntax check
         run: |
           sh -n system/usr/local/bin/nuroneko-hyprland-session
+          sh -n config/hypr/scripts/autostart.sh
           for f in install.sh scripts/*.sh scripts/init/*.sh scripts/install/*.sh \
-                   scripts/helpers/safe-suspend local/lib/nuroneko/common.sh \
+                   scripts/tests/*.sh scripts/helpers/safe-suspend local/lib/nuroneko/common.sh \
                    local/bin/bar-info local/bin/cavbar.sh local/bin/net-ctl \
                    local/bin/power-profile local/bin/rofi-menu local/bin/screenshot \
                    local/bin/sys-level local/bin/wallpaper; do
@@ -30,11 +31,19 @@ jobs:
         run: |
           shellcheck -S warning \
             system/usr/local/bin/nuroneko-hyprland-session \
+            config/hypr/scripts/autostart.sh \
             install.sh \
             scripts/*.sh \
             scripts/init/*.sh \
             scripts/install/*.sh \
+            scripts/tests/*.sh \
             scripts/helpers/safe-suspend
+
+      - name: Installer automated tests (PLAN-02 to PLAN-10)
+        run: |
+          for t in scripts/tests/test-plan*.sh; do
+            bash "$t"
+          done
 
       - name: Lua syntax check
         run: |
