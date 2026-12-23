@@ -1,0 +1,106 @@
+APP_ID	PACKAGE	SOURCE	ARCH	METHOD	AVAILABILITY	CRITICALITY	INTEGRITY	CONSENT	DEPS	CONFLICTS	UPSTREAM_URL	RISK_NOTICE
+hyprland	hyprland	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://hyprland.org	none
+sddm	sddm	repo	x86_64	pacman	available	core	pacman-gpg	none	none	gdm,lightdm,ly,lxdm,greetd	https://github.com/sddm/sddm	none
+waybar	waybar	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/Alexays/Waybar	none
+rofi	rofi	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/davatorium/rofi	none
+mako	mako	repo	x86_64	pacman	available	core	pacman-gpg	none	none	swaync	https://github.com/emersion/mako	none
+wlogout	wlogout	aur	x86_64	aur	available	core	aur-pkgbuild	none	none	none	https://github.com/ArtsyMacaw/wlogout	AUR package; inspect PKGBUILD
+hyprlock	hyprlock	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/hyprwm/hyprlock	none
+hypridle	hypridle	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/hyprwm/hypridle	none
+polkit-gnome	polkit-gnome	repo	x86_64	pacman	available	core	pacman-gpg	none	polkit	hyprpolkitagent,lxpolkit,mate-polkit,polkit-kde-agent	https://gitlab.gnome.org/Archive/policykit-gnome	none
+gnome-keyring	gnome-keyring	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://gitlab.gnome.org/GNOME/gnome-keyring	none
+xdg-desktop-portal	xdg-desktop-portal	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/flatpak/xdg-desktop-portal	none
+xdg-desktop-portal-hyprland	xdg-desktop-portal-hyprland	repo	x86_64	pacman	available	core	pacman-gpg	none	xdg-desktop-portal	none	https://github.com/hyprwm/xdg-desktop-portal-hyprland	none
+udisks2	udisks2	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/storaged-project/udisks	none
+gvfs	gvfs	repo	x86_64	pacman	available	core	pacman-gpg	none	udisks2	none	https://gitlab.gnome.org/GNOME/gvfs	none
+pipewire	pipewire	repo	x86_64	pacman	available	core	pacman-gpg	none	none	pulseaudio	https://pipewire.org	none
+wireplumber	wireplumber	repo	x86_64	pacman	available	core	pacman-gpg	none	pipewire	none	https://pipewire.pages.freedesktop.org/wireplumber	none
+pwvucontrol	pwvucontrol	aur	x86_64	aur	available	core	aur-pkgbuild	none	pipewire	none	https://github.com/saivert/pwvucontrol	AUR package; inspect PKGBUILD
+networkmanager	networkmanager	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://networkmanager.dev	none
+bluez	bluez	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://www.bluez.org	none
+blueman	blueman	repo	x86_64	pacman	available	core	pacman-gpg	none	bluez	none	https://github.com/blueman-project/blueman	none
+brightnessctl	brightnessctl	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/Hummer12007/brightnessctl	none
+cava	cava	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/karlstav/cava	none
+kitty	kitty	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://sw.kovidgoyal.net/kitty	none
+fish	fish	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://fishshell.com	none
+starship	starship	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://starship.rs	none
+yazi	yazi	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://yazi-rs.github.io	none
+fastfetch	fastfetch	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/fastfetch-cli/fastfetch	none
+krabby	krabby-bin	aur	x86_64	aur	pending	core	aur-pkgbuild	none	none	none	https://github.com/yannjor/krabby	Pending OD-2: confirm krabby-bin vs krabby
+zoxide	zoxide	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/ajeetdsouza/zoxide	none
+fzf	fzf	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/junegunn/fzf	none
+bat	bat	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/sharkdp/bat	none
+eza	eza	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/eza-community/eza	none
+grim	grim	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://gitlab.freedesktop.org/emersion/grim	none
+slurp	slurp	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/emersion/slurp	none
+swappy	swappy	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/jtheoof/swappy	Pending OD-1: reconcile with satty in screenshot script
+wl-clipboard	wl-clipboard	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/bugaevc/wl-clipboard	none
+cliphist	cliphist	repo	x86_64	pacman	available	core	pacman-gpg	none	wl-clipboard	none	https://github.com/sentriz/cliphist	none
+nuroneko-theme	nuroneko-theme	vendor	any	bundled	available	core	repo-checksum	none	none	none	https://github.com/AikoAii/Nuroneko	none
+papirus-dark	papirus-icon-theme	repo	any	pacman	available	core	pacman-gpg	none	none	none	https://github.com/PapirusDevelopmentTeam/papirus-icon-theme	none
+arisu-cursor	arisu-cursor	vendor	any	bundled	available	core	repo-checksum	none	none	none	https://github.com/AikoAii/Nuroneko	none
+noto-sans	noto-fonts	repo	any	pacman	available	core	pacman-gpg	none	none	none	https://fonts.google.com/noto	none
+jetbrains-mono-nerd	ttf-jetbrains-mono-nerd	repo	any	pacman	available	core	pacman-gpg	none	none	none	https://www.nerdfonts.com	none
+noto-color-emoji	noto-fonts-emoji	repo	any	pacman	available	core	pacman-gpg	none	none	none	https://fonts.google.com/noto	none
+nwg-look	nwg-look	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/nwg-piotr/nwg-look	none
+kvantum	kvantum	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/tsujan/Kvantum	none
+qt5ct	qt5ct	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://sourceforge.net/projects/qt5ct	none
+qt6ct	qt6ct	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/trialuser02/qt6ct	none
+awww	awww	repo	x86_64	pacman	available	core	pacman-gpg	none	none	none	https://github.com/LGFae/awww	none
+nemo	nemo	repo	x86_64	pacman	available	recommended	pacman-gpg	none	gvfs	none	https://github.com/linuxmint/nemo	none
+haruna	haruna	repo	x86_64	pacman	available	recommended	pacman-gpg	none	none	none	https://apps.kde.org/haruna	none
+evince	evince	repo	x86_64	pacman	available	recommended	pacman-gpg	none	none	none	https://apps.gnome.org/Evince	none
+qimgv	qimgv	repo	x86_64	pacman	available	recommended	pacman-gpg	none	none	none	https://github.com/easymodo/qimgv	none
+file-roller	file-roller	repo	x86_64	pacman	available	recommended	pacman-gpg	none	none	none	https://gitlab.gnome.org/GNOME/file-roller	none
+obs-studio	obs-studio	repo	x86_64	pacman	available	recommended	pacman-gpg	none	none	none	https://obsproject.com	none
+firefox	firefox	repo	x86_64	pacman	available	recommended	pacman-gpg	none	none	none	https://www.mozilla.org/firefox	none
+zen-browser	zen-browser-bin	aur	x86_64	aur	available	optional	aur-pkgbuild	none	none	none	https://zen-browser.app	AUR package; inspect PKGBUILD
+google-chrome	google-chrome	aur	x86_64	aur	available	optional	aur-pkgbuild	none	none	none	https://www.google.com/chrome	Proprietary third-party browser
+brave	brave-bin	aur	x86_64	aur	available	optional	aur-pkgbuild	none	none	none	https://brave.com	AUR package; inspect PKGBUILD
+strawberry	strawberry	repo	x86_64	pacman	available	recommended	pacman-gpg	none	none	none	https://www.strawberrymusicplayer.org	none
+deadbeef	deadbeef	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://deadbeef.sourceforge.io	none
+audacious	audacious	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://audacious-media-player.org	none
+cliamp	cliamp	aur	x86_64	aur	pending	optional	aur-pkgbuild	none	none	none	pending	Pending OD-3: confirm upstream source
+aeri	ytm-rs	github_release	x86_64	release	pending	recommended	sha256	none	none	none	pending	Pending OD-3: confirm upstream URL for Aeri (formerly ytm-rs)
+spotify	spotify	aur	x86_64	aur	available	optional	aur-pkgbuild	none	none	none	https://www.spotify.com	Proprietary AUR package
+spicetify	spicetify-cli	aur	x86_64	aur	pending	optional	aur-pkgbuild	none	spotify	none	https://spicetify.app	Third-party Spotify customization; inspect upstream
+rustify	rustify	github_release	x86_64	release	pending	optional	sha256	none	none	none	pending	Pending OD-3: confirm upstream source
+onlyoffice	onlyoffice-bin	aur	x86_64	aur	available	optional	aur-pkgbuild	none	none	none	https://www.onlyoffice.com	AUR package; inspect PKGBUILD
+libreoffice	libreoffice-fresh	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://www.libreoffice.org	none
+obsidian	obsidian	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://obsidian.md	none
+mdm	mdm	github_release	x86_64	release	pending	optional	sha256	none	none	none	pending	Pending OD-3: confirm upstream source for Mister Download Manager
+qbittorrent	qbittorrent	repo	x86_64	pacman	pending	optional	pacman-gpg	none	none	none	https://www.qbittorrent.org	Pending OD-3: final catalog decision
+twindesk	twindesk	github_release	x86_64	release	pending	optional	sha256	none	none	none	pending	Pending OD-3: repository/catalog reconciliation
+gcc	gcc	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://gcc.gnu.org	none
+clang	clang	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://clang.llvm.org	none
+python	python	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://www.python.org	none
+nodejs	nodejs	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://nodejs.org	none
+bun	bun-bin	aur	x86_64	aur	available	optional	aur-pkgbuild	none	none	none	https://bun.sh	AUR package; inspect PKGBUILD
+rust	rust	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://www.rust-lang.org	none
+git	git	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://git-scm.com	none
+gh	github-cli	repo	x86_64	pacman	available	optional	pacman-gpg	none	git	none	https://cli.github.com	none
+cmake	cmake	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://cmake.org	none
+make	make	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://www.gnu.org/software/make	none
+ninja	ninja	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://ninja-build.org	none
+gdb	gdb	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://www.sourceware.org/gdb	none
+lldb	lldb	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://lldb.llvm.org	none
+postgresql-client	postgresql-libs	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://www.postgresql.org	none
+neovim	neovim	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://neovim.io	none
+vscode	visual-studio-code-bin	aur	x86_64	aur	available	optional	aur-pkgbuild	none	none	none	https://code.visualstudio.com	Proprietary AUR package
+zed	zed	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://zed.dev	none
+android-studio	android-studio	aur	x86_64	aur	available	optional	aur-pkgbuild	none	none	none	https://developer.android.com/studio	Large download; AUR package
+vscodium	vscodium-bin	aur	x86_64	aur	available	optional	aur-pkgbuild	none	none	none	https://vscodium.com	AUR package; inspect PKGBUILD
+docker	docker	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://www.docker.com	none
+docker-compose	docker-compose	repo	x86_64	pacman	available	optional	pacman-gpg	none	docker	none	https://docs.docker.com/compose	none
+artcraft-launcher	artcraft-launcher	vendor	x86_64	release	pending	optional	sha256	third-party	none	none	pending	Pending OD-3: confirm upstream source for ArtCraft Launcher
+blender	blender	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://www.blender.org	none
+krita	krita	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://krita.org	none
+inkscape	inkscape	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://inkscape.org	none
+kdenlive	kdenlive	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://kdenlive.org	none
+steam	steam	repo	x86_64	pacman	available	optional	pacman-gpg	multilib_or_lib32	none	none	https://store.steampowered.com	Requires multilib (Arch) or lib32 (Artix)
+heroic	heroic-games-launcher-bin	aur	x86_64	aur	available	optional	aur-pkgbuild	none	none	none	https://heroicgameslauncher.com	AUR package; inspect PKGBUILD
+lutris	lutris	repo	x86_64	pacman	available	optional	pacman-gpg	multilib_or_lib32	none	none	https://lutris.net	May require 32-bit libs for Wine games
+bottles	bottles	flatpak	x86_64	flatpak	available	optional	flatpak-gpg	flathub	none	none	https://usebottles.com	Requires Flatpak and Flathub consent
+discord	discord	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://discord.com	Official proprietary client
+serein	serein.AppImage	appimage	x86_64	appimage	pending	optional	sha256	third-party	none	none	pending	WARNING: Unofficial third-party Discord client; use at your own risk (ToS/account risk)
+telegram	telegram-desktop	repo	x86_64	pacman	available	optional	pacman-gpg	none	none	none	https://desktop.telegram.org	none
